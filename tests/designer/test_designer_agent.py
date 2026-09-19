@@ -1,0 +1,171 @@
+"""Designer Agent tests A-K. No network. No execution of baseline.py."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from designer.agent import DesignerAgent
+from designer.models import DesignerGeneration, GeneratedTestFile
+from designer.providers.mock import MockDesignerLLM, default_test_plan
+from programmer.fingerprint import spec_hash
+from programmer.models import ProgrammerResult
+from requirements.schema import DataCenterSpec
+
+
+def ready_spec(**overrides: object) -> DataCenterSpec:
+    payload = {
+        "site_capacity_mw": 100,
+        "number_of_servers": 10_000,
+        "gpus_per_server": 8,
+        "gpu_idle_w": 100,
+        "gpu_max_w": 700,
+        "cpu_power_w": 300,
+        "memory_power_w": 150,
+        "other_server_power_w": 100,
+        "psu_efficiency": 0.95,
+        "pue": 1.2,
+        "power_factor": 0.95,
+        "workload_type": "training",
+        "duration_hours": 24,
+        "timestep_seconds": 60,
+        "random_seed": 42,
+    }
+    payload.update(overrides)
+    return DataCenterSpec.model_validate(payload)
+
+
+def generated_programmer(spec: DataCenterSpec, *, status: str = "generated") -> ProgrammerResult:
+    return ProgrammerResult(
+        run_id="prog",
+        generation_id="generation_001",
+        status=status,  # type: ignore[arg-type]
+        source_code="def generate_load_profile(spec):\n    return None\n",
+        output_file="baseline.py",
+        generation_metadata={"spec_hash": spec_hash(spec), "spec_revision": 3},
+        entrypoint="generate_load_profile",
+    )
+
+
+def test_a_incomplete_programmer_result(tmp_path: Path) -> None:
+    spec = ready_spec()
+    llm = MockDesignerLLM()
+    agent = DesignerAgent(llm=llm, runs_dir=str(tmp_path), run_id="case-a")
+    result = agent.design(spec, generated_programmer(spec, status="generation_failed"), "def x():\n    return 1\n")
+    assert result.status == "design_failed"
+    assert llm.calls == 0
+    assert not (tmp_path / "case-a" / "designer" / "latest.json").exists()
+
+
+def test_b_valid_baseline(tmp_path: Path) -> None:
+    spec = ready_spec()
+    llm = MockDesignerLLM()
+    agent = DesignerAgent(llm=llm, runs_dir=str(tmp_path), run_id="case-b")
+    result = agent.design(spec, generated_programmer(spec), "def generate_load_profile(spec):\n    return None\n")
+    assert llm.calls == 1
+    assert result.status == "designed"
+    assert (tmp_path / "case-b" / "designer" / "design_001" / "test_plan.json").is_file()
+    assert (tmp_path / "case-b" / "designer" / "design_001" / "tests" / "test_interface.py").is_file()
+
+
+def test_c_spec_hash_mismatch(tmp_path: Path) -> None:
+    spec = ready_spec()
+    programmer = generated_programmer(spec)
+    programmer.generation_metadata["spec_hash"] = "not-the-hash"
+    llm = MockDesignerLLM()
+    agent = DesignerAgent(llm=llm, runs_dir=str(tmp_path), run_id="case-c")
+    result = agent.design(spec, programmer, programmer.source_code)
+    assert result.status == "design_failed"
+    assert llm.calls == 0
+
+
+def test_d_invalid_generated_syntax(tmp_path: Path) -> None:
+    spec = ready_spec()
+    bad = DesignerGeneration(
+        test_plan=default_test_plan("generation_001", spec_hash(spec)),
+        files=[GeneratedTestFile(relative_path="tests/test_interface.py", content="def broken(")],
+    )
+    llm = MockDesignerLLM(generation=bad)
+    agent = DesignerAgent(llm=llm, runs_dir=str(tmp_path), run_id="case-d")
+    result = agent.design(spec, generated_programmer(spec), "def generate_load_profile(spec):\n    return None\n")
+    assert result.status == "design_failed"
+    assert not (tmp_path / "case-d" / "designer" / "latest.json").exists()
+
+
+def test_e_path_traversal_from_llm(tmp_path: Path) -> None:
+    spec = ready_spec()
+    evil = DesignerGeneration(
+        test_plan=default_test_plan("generation_001", spec_hash(spec)),
+        files=[GeneratedTestFile(relative_path="../../some_file.py", content="x = 1\n")],
+    )
+    llm = MockDesignerLLM(generation=evil)
+    agent = DesignerAgent(llm=llm, runs_dir=str(tmp_path), run_id="case-e")
+    result = agent.design(spec, generated_programmer(spec), "def generate_load_profile(spec):\n    return None\n")
+    assert result.status == "design_failed"
+    assert not (tmp_path / "some_file.py").exists()
+
+
+def test_g_baseline_side_effect_not_executed(tmp_path: Path) -> None:
+    marker = tmp_path / "side_effect.txt"
+    baseline = (
+        f"from pathlib import Path\n"
+        f"Path({str(marker)!r}).write_text('executed')\n"
+        f"def generate_load_profile(spec):\n    return None\n"
+    )
+    spec = ready_spec()
+    agent = DesignerAgent(llm=MockDesignerLLM(), runs_dir=str(tmp_path), run_id="case-g")
+    result = agent.design(spec, generated_programmer(spec), baseline)
+    assert result.status == "designed"
+    assert not marker.exists()
+
+
+def test_h_required_categories(tmp_path: Path) -> None:
+    spec = ready_spec()
+    result = DesignerAgent(
+        llm=MockDesignerLLM(),
+        runs_dir=str(tmp_path),
+        run_id="case-h",
+    ).design(spec, generated_programmer(spec), "def generate_load_profile(spec):\n    return None\n")
+    categories = {case.category for case in result.test_plan.tests}
+    assert {"interface", "output_contract", "bounds", "equation", "determinism"} <= categories
+
+
+def test_i_provider_independence(tmp_path: Path) -> None:
+    spec = ready_spec()
+    result = DesignerAgent(
+        llm=MockDesignerLLM(),
+        runs_dir=str(tmp_path),
+        run_id="case-i",
+        provider="mock",
+        model_name="configurable-model-name",
+    ).design(spec, generated_programmer(spec), "def generate_load_profile(spec):\n    return None\n")
+    assert result.status == "designed"
+    assert result.model_name == "configurable-model-name"
+
+
+def test_j_artifacts_isolated(tmp_path: Path) -> None:
+    spec = ready_spec()
+    result = DesignerAgent(
+        llm=MockDesignerLLM(),
+        runs_dir=str(tmp_path),
+        run_id="case-j",
+    ).design(spec, generated_programmer(spec), "def generate_load_profile(spec):\n    return None\n")
+    root = (tmp_path / "case-j" / "designer" / "design_001").resolve()
+    for path in result.generated_test_files:
+        assert Path(path).resolve().is_relative_to(root)
+
+
+def test_k_provenance(tmp_path: Path) -> None:
+    spec = ready_spec()
+    result = DesignerAgent(
+        llm=MockDesignerLLM(),
+        runs_dir=str(tmp_path),
+        run_id="case-k",
+        provider="mock",
+        model_name="configurable-model-name",
+    ).design(spec, generated_programmer(spec), "def generate_load_profile(spec):\n    return None\n")
+    assert result.spec_hash == spec_hash(spec)
+    assert result.baseline_generation_id == "generation_001"
+    assert result.design_id == "design_001"
+    assert result.prompt_version == "designer_v1"
+    assert result.model_provider == "mock"
+    assert result.model_name == "configurable-model-name"

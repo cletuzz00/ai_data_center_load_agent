@@ -1,0 +1,74 @@
+"""Orchestrate the electrical chain into a pandas load profile."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pandas as pd
+
+from electrical.facility import (
+    apparent_power_va,
+    facility_power_w,
+    it_power_w,
+    reactive_power_var,
+)
+from electrical.gpu import gpu_power_w
+from electrical.schema import DatacenterConfig
+from electrical.server import server_input_power_w, server_internal_power_w
+from electrical.workload import generate_timestamps, generate_utilization, n_steps
+
+LOAD_PROFILE_COLUMNS = (
+    "timestamp",
+    "utilization",
+    "p_gpu_w",
+    "p_server_internal_w",
+    "p_server_input_w",
+    "p_it_w",
+    "p_facility_w",
+    "s_facility_va",
+    "q_facility_var",
+)
+
+
+def generate_load_profile(config: DatacenterConfig) -> pd.DataFrame:
+    """Map utilization through the electrical chain to a time-series DataFrame."""
+    step_count = n_steps(config.time)
+    utilization = generate_utilization(config.workload, step_count)
+    p_gpu = gpu_power_w(utilization, config.gpu.p_idle_w, config.gpu.p_max_w)
+    p_server_internal = server_internal_power_w(
+        p_gpu,
+        config.server.n_gpus,
+        config.server.p_cpu_w,
+        config.server.p_memory_w,
+        config.server.p_misc_w,
+    )
+    p_server_input = server_input_power_w(
+        p_server_internal,
+        config.server.psu_efficiency,
+    )
+    p_it = it_power_w(p_server_input, config.facility.n_servers)
+    p_facility = facility_power_w(p_it, config.facility.pue)
+    s_facility = apparent_power_va(p_facility, config.facility.power_factor)
+    q_facility = reactive_power_var(p_facility, s_facility)
+
+    return pd.DataFrame(
+        {
+            "timestamp": generate_timestamps(config.time),
+            "utilization": utilization,
+            "p_gpu_w": p_gpu,
+            "p_server_internal_w": p_server_internal,
+            "p_server_input_w": p_server_input,
+            "p_it_w": p_it,
+            "p_facility_w": p_facility,
+            "s_facility_va": s_facility,
+            "q_facility_var": q_facility,
+        }
+    )
+
+
+def write_load_profile_csv(frame: pd.DataFrame, path: Path | str) -> Path:
+    """Write a load-profile DataFrame to CSV and return the output path."""
+    output_path = Path(path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    frame.to_csv(output_path, index=False)
+    return output_path

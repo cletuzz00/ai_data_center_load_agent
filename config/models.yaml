@@ -1,0 +1,7 @@
+programmer:
+  provider: mock
+  model: configurable-model-name
+
+designer:
+  provider: mock
+  model: configurable-model-name

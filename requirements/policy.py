@@ -1,0 +1,63 @@
+"""Central readiness and clarification policy."""
+
+from __future__ import annotations
+
+REQUIRED_FOR_BASELINE = frozenset(
+    {
+        "site_capacity_mw",
+        "number_of_servers",
+        "gpus_per_server",
+        "gpu_idle_w",
+        "gpu_max_w",
+        "psu_efficiency",
+        "pue",
+        "power_factor",
+        "workload_type",
+        "duration_hours",
+        "timestep_seconds",
+    }
+)
+
+QUESTION_PRIORITY = (
+    "site_capacity_mw",
+    "workload_type",
+    "number_of_servers",
+    "gpus_per_server",
+    "gpu_idle_w",
+    "gpu_max_w",
+    "psu_efficiency",
+    "pue",
+    "power_factor",
+    "duration_hours",
+    "timestep_seconds",
+    "max_ramp_mw_per_min",
+)
+
+QUESTION_GROUPS = (
+    frozenset({"number_of_servers", "gpus_per_server"}),
+    frozenset({"gpu_idle_w", "gpu_max_w"}),
+    frozenset({"duration_hours", "timestep_seconds"}),
+)
+
+MAX_CLARIFICATION_QUESTIONS = 5
+
+FIELD_LABELS = {
+    "site_capacity_mw": "site capacity (MW)",
+    "number_of_servers": "number of servers",
+    "gpus_per_server": "GPUs per server",
+    "gpu_model": "GPU model",
+    "gpu_idle_w": "GPU idle power (W)",
+    "gpu_max_w": "GPU max power (W)",
+    "cpu_power_w": "CPU power (W)",
+    "memory_power_w": "memory power (W)",
+    "other_server_power_w": "miscellaneous server power (W)",
+    "psu_efficiency": "PSU efficiency",
+    "pue": "PUE",
+    "power_factor": "power factor",
+    "workload_type": "workload type",
+    "duration_hours": "simulation duration (hours)",
+    "timestep_seconds": "timestep (seconds)",
+    "max_ramp_mw_per_min": "max ramp (MW/min)",
+    "random_seed": "random seed",
+    "project_name": "project name",
+}

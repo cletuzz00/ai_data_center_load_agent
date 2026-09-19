@@ -1,0 +1,3 @@
+program_timeout_seconds: 60
+test_timeout_seconds: 60
+max_log_chars: 20000

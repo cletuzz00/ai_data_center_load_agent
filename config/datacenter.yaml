@@ -1,0 +1,34 @@
+# All numeric values below are PLACEHOLDER ASSUMPTIONS for Milestone 1.
+# They are not vendor specifications or measured facility data.
+
+time:
+  duration_s: 3600
+  timestep_s: 1.0
+  start: "2026-01-01T00:00:00Z"
+
+workload:
+  seed: 42
+  mode: uniform
+  utilization_min: 0.2
+  utilization_max: 0.95
+
+gpu:
+  # PLACEHOLDER ASSUMPTION: idle and max GPU electrical draw, watts.
+  p_idle_w: 100.0
+  p_max_w: 700.0
+
+server:
+  # PLACEHOLDER ASSUMPTION: homogeneous GPU server and constant auxiliaries.
+  n_gpus: 8
+  p_cpu_w: 300.0
+  p_memory_w: 100.0
+  p_misc_w: 50.0
+  psu_efficiency: 0.94
+
+facility:
+  # PLACEHOLDER ASSUMPTION: homogeneous fleet, constant PUE and power factor.
+  n_servers: 100
+  pue: 1.3
+  power_factor: 0.95
+  # PLACEHOLDER ASSUMPTION: site electrical capacity, watts.
+  site_capacity_w: 2000000.0
