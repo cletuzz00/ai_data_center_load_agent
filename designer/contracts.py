@@ -8,7 +8,7 @@ from programmer.contracts import (
     REQUIRED_ENTRYPOINT,
 )
 
-PROMPT_VERSION = "designer_v1"
+PROMPT_VERSION = "designer_v2"
 
 REQUIRED_CATEGORIES = (
     "interface",

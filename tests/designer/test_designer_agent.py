@@ -166,6 +166,6 @@ def test_k_provenance(tmp_path: Path) -> None:
     assert result.spec_hash == spec_hash(spec)
     assert result.baseline_generation_id == "generation_001"
     assert result.design_id == "design_001"
-    assert result.prompt_version == "designer_v1"
+    assert result.prompt_version == "designer_v2"
     assert result.model_provider == "mock"
     assert result.model_name == "configurable-model-name"
