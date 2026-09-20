@@ -1,8 +1,8 @@
 # Auth is never stored here. Use QWEN_API_KEY or OPENAI_API_KEY if the server needs it.
 # Optional URL override: QWEN_BASE_URL or OPENAI_BASE_URL.
-# Local Ollama: one process serves both models at /v1. Pull the coder if missing:
+# Local Ollama: one process serves both models at /v1. Pull if missing:
 #   ollama pull qwen2.5:14b
-#   ollama pull qwen2.5-coder:14b
+#   ollama pull qwen2.5-coder:32b
 #   export OLLAMA_MAX_LOADED_MODELS=2
 requirements:
   provider: openai_compat
@@ -14,7 +14,7 @@ requirements:
 
 programmer:
   provider: openai_compat
-  model: qwen2.5-coder:14b
+  model: qwen2.5-coder:32b
   base_url: http://127.0.0.1:11434/v1
   timeout_seconds: 180
   max_tokens: 16384
