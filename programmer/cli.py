@@ -9,7 +9,6 @@ from pathlib import Path
 from programmer.agent import ProgrammerAgent
 from programmer.fingerprint import spec_hash
 from programmer.prompt_builder import build_programmer_prompt
-from programmer.providers.mock import MockProgrammerLLM
 from requirements.schema import DataCenterSpec
 
 
@@ -38,6 +37,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--run-id", default="programmer-demo")
     parser.add_argument("--runs-dir", default="runs", type=Path)
     parser.add_argument("--regenerate", action="store_true")
+    parser.add_argument("--models-config", default=None, type=Path)
     return parser.parse_args()
 
 
@@ -46,9 +46,9 @@ def main() -> None:
     spec = example_spec()
     prompt = build_programmer_prompt(spec)
     agent = ProgrammerAgent(
-        llm=MockProgrammerLLM(),
         runs_dir=str(args.runs_dir),
         run_id=args.run_id,
+        models_config_path=args.models_config,
     )
     result = agent.generate(spec, regenerate=args.regenerate)
     print("spec:")

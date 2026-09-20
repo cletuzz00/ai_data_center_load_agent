@@ -1,13 +1,24 @@
-"""Optional Qwen adapter stub. Not used in this milestone."""
+"""OpenAI-compatible Programmer LLM (Qwen and openai_compat)."""
 
 from __future__ import annotations
 
+from llm.client import OpenAICompatClient
+from llm.config import RoleModelConfig, load_role_config
+from llm.parse import parse_model
 from programmer.models import ProgrammerGeneration
 
 
 class QwenProgrammerLLM:
+    def __init__(
+        self,
+        client: OpenAICompatClient | None = None,
+        config: RoleModelConfig | None = None,
+    ) -> None:
+        self.config = config or load_role_config("programmer")
+        self.client = client or OpenAICompatClient.from_config(self.config)
+
     def generate_program(self, prompt: str) -> ProgrammerGeneration:
-        raise NotImplementedError(
-            "QwenProgrammerLLM is a server-side stub. "
-            "Inject a ProgrammerLLM implementation; do not call this in tests."
-        )
+        return parse_model(self.client.complete(prompt), ProgrammerGeneration)
+
+
+OpenAICompatProgrammerLLM = QwenProgrammerLLM

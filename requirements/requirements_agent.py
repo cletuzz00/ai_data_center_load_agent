@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from uuid import uuid4
 
-from requirements.llm import MockRequirementsLLM, RequirementsLLM
+from llm.factory import build_requirements_llm
+from requirements.llm import RequirementsLLM
 from requirements.policy import FIELD_LABELS, MAX_CLARIFICATION_QUESTIONS, REQUIRED_FOR_BASELINE
 from requirements.prompt_builder import build_requirements_prompt
 from requirements.schema import (
@@ -37,8 +39,10 @@ class RequirementsAgent:
         llm: RequirementsLLM | None = None,
         runs_dir: str = "runs",
         run_id: str | None = None,
+        *,
+        models_config_path: Path | str | None = None,
     ) -> None:
-        self.llm = llm or MockRequirementsLLM()
+        self.llm = llm or build_requirements_llm(models_config_path)
         self.runs_dir = runs_dir
         self.run_id = run_id or uuid4().hex
 

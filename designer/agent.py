@@ -11,7 +11,7 @@ from designer.models import DesignerResult, GeneratedTestFile, TestPlan
 from designer.paths import UnsafeDesignerPathError, safe_relative_path
 from designer.prompt_builder import build_designer_prompt
 from designer.provider import DesignerLLM, load_designer_model_config
-from designer.providers.mock import MockDesignerLLM
+from llm.factory import build_designer_llm
 from designer.storage import next_design_id, write_design_artifacts
 from programmer.contracts import REQUIRED_ENTRYPOINT
 from programmer.fingerprint import spec_hash
@@ -43,7 +43,7 @@ class DesignerAgent:
         config = load_designer_model_config(models_config_path)
         self.provider = provider or config["provider"]
         self.model_name = model_name or config["model"]
-        self.llm = llm or MockDesignerLLM()
+        self.llm = llm or build_designer_llm(models_config_path)
         self.runs_dir = runs_dir
         self.run_id = run_id or uuid4().hex
 

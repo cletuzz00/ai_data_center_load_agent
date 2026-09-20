@@ -1,4 +1,4 @@
-"""Demo CLI: execute mock programmer + designer artifacts in isolation."""
+"""Demo CLI: generate via models.yaml (Ollama) then execute in isolation."""
 
 from __future__ import annotations
 
@@ -6,11 +6,9 @@ import argparse
 from pathlib import Path
 
 from designer.agent import DesignerAgent
-from designer.providers.mock import MockDesignerLLM
 from executor.config import ExecutorConfig
 from executor.executor import CodeExecutor
 from programmer.agent import ProgrammerAgent
-from programmer.providers.mock import MockProgrammerLLM
 from requirements.schema import DataCenterSpec
 
 
@@ -38,6 +36,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="CodeExecutor demo (subprocess only).")
     parser.add_argument("--run-id", default="executor-demo")
     parser.add_argument("--runs-dir", default="runs", type=Path)
+    parser.add_argument("--models-config", default=None, type=Path)
     return parser.parse_args()
 
 
@@ -45,15 +44,15 @@ def main() -> None:
     args = parse_args()
     spec = example_spec()
     programmer = ProgrammerAgent(
-        llm=MockProgrammerLLM(),
         runs_dir=str(args.runs_dir),
         run_id=args.run_id,
+        models_config_path=args.models_config,
     )
     programmer_result = programmer.generate(spec)
     designer = DesignerAgent(
-        llm=MockDesignerLLM(),
         runs_dir=str(args.runs_dir),
         run_id=args.run_id,
+        models_config_path=args.models_config,
     )
     designer_result = designer.design(spec, programmer_result, programmer_result.source_code)
     executor = CodeExecutor(
