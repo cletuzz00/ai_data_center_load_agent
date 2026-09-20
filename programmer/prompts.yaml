@@ -25,8 +25,11 @@ system_instructions: |
     "dependencies": ["..."],
     "assumptions_used": ["..."],
     "warnings": ["..."],
-    "expected_outputs": ["load_profile.csv"],
+    "expected_outputs": ["outputs/load_profile.csv"],
     "entrypoint": "generate_load_profile"
   }
+
+  The source_code must include an argparse __main__ that accepts --spec and
+  --output. Never open sys.argv[1] as the spec path.
 
   Do not write files. Do not return ready flags or filesystem paths.

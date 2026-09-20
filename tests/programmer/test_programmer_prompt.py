@@ -56,3 +56,10 @@ def test_g_spec_fingerprint() -> None:
     changed = spec_hash(_spec(pue=1.3))
     assert first == same
     assert first != changed
+
+
+def test_cli_contract_requires_argparse_spec() -> None:
+    prompt = build_programmer_prompt(_spec())
+    assert 'parser.add_argument("--spec", required=True)' in prompt
+    assert "Do NOT use sys.argv[1]" in prompt
+    assert PROMPT_VERSION in prompt

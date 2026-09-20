@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PROMPT_VERSION = "programmer_v1"
+PROMPT_VERSION = "programmer_v2"
 
 REQUIRED_ENTRYPOINT = "generate_load_profile"
 
@@ -69,11 +69,31 @@ Required columns:
     time_seconds, gpu_utilization, gpu_power_w, server_power_w,
     it_power_mw, facility_power_mw, apparent_power_mva, reactive_power_mvar
 
-Required CLI:
+Required CLI (CodeExecutor runs exactly):
+    python baseline.py --spec spec.json --output outputs/load_profile.csv
+
+Use argparse. Do NOT use sys.argv[1] for the path (that would be the string
+"--spec" and fail). Copy this pattern:
+
+    import argparse
+    from pathlib import Path
+    from requirements.schema import DataCenterSpec
+
+    def main() -> None:
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--spec", required=True)
+        parser.add_argument("--output", default="outputs/load_profile.csv")
+        args = parser.parse_args()
+        spec = DataCenterSpec.model_validate_json(
+            Path(args.spec).read_text(encoding="utf-8")
+        )
+        frame = generate_load_profile(spec)
+        out = Path(args.output)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        frame.to_csv(out, index=False)
 
     if __name__ == "__main__":
-        load a serialized DataCenterSpec path, generate the profile,
-        write load_profile.csv, optionally write simulation_metadata.json
+        main()
 
 Workload: numpy.random.default_rng(random_seed); utilization in [0, 1];
 deterministic; training = high/moderate variation; inference = lower/burstier;
