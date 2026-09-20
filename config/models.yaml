@@ -22,7 +22,7 @@ programmer:
 
 designer:
   provider: openai_compat
-  model: qwen2.5:14b
+  model: qwen2.5-coder:32b
   base_url: http://127.0.0.1:11434/v1
   timeout_seconds: 180
   max_tokens: 16384
