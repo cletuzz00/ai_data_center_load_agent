@@ -13,8 +13,8 @@ from programmer.models import (
     ProgrammerResult,
 )
 from programmer.prompt_builder import build_programmer_prompt
+from llm.factory import build_programmer_llm
 from programmer.provider import ProgrammerLLM, load_programmer_model_config
-from programmer.providers.mock import MockProgrammerLLM
 from programmer.storage import (
     next_generation_id,
     programmer_root,
@@ -49,7 +49,7 @@ class ProgrammerAgent:
         config = load_programmer_model_config(models_config_path)
         self.provider = provider or config["provider"]
         self.model_name = model_name or config["model"]
-        self.llm = llm or MockProgrammerLLM()
+        self.llm = llm or build_programmer_llm(models_config_path)
         self.runs_dir = runs_dir
         self.run_id = run_id or uuid4().hex
 

@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-import json
 import re
 from typing import Protocol
 
+from llm.parse import parse_model
 from requirements.schema import RequirementsExtraction
-
-_JSON_FENCE = re.compile(r"```json\s*(.*?)```", re.DOTALL | re.IGNORECASE)
-_ANY_FENCE = re.compile(r"```\s*(.*?)```", re.DOTALL)
 
 
 class RequirementsLLM(Protocol):
@@ -23,31 +20,11 @@ def parse_extraction_payload(content: str) -> RequirementsExtraction:
     Fallback order matches ope-agent parse_agent_output: labeled fence, any
     fence, then raw JSON. Any readiness keys are dropped.
     """
-    payload = _load_json_object(content)
-    payload.pop("ready", None)
-    payload.pop("ready_for_programming", None)
-    return RequirementsExtraction.model_validate(payload)
-
-
-def _load_json_object(content: str) -> dict:
-    candidates = [content]
-    fenced_json = _JSON_FENCE.findall(content)
-    if fenced_json:
-        candidates = fenced_json + candidates
-    else:
-        fenced_any = _ANY_FENCE.findall(content)
-        if fenced_any:
-            candidates = fenced_any + candidates
-    last_error: Exception | None = None
-    for candidate in candidates:
-        try:
-            parsed = json.loads(candidate.strip())
-        except json.JSONDecodeError as exc:
-            last_error = exc
-            continue
-        if isinstance(parsed, dict):
-            return parsed
-    raise ValueError("LLM response did not contain a JSON object") from last_error
+    return parse_model(
+        content,
+        RequirementsExtraction,
+        drop_keys=("ready", "ready_for_programming"),
+    )
 
 
 class MockRequirementsLLM:

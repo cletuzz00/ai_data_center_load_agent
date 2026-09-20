@@ -7,7 +7,6 @@ import ast
 from pathlib import Path
 
 from designer.agent import DesignerAgent
-from designer.providers.mock import MockDesignerLLM
 from programmer.fingerprint import spec_hash
 from programmer.models import ProgrammerResult
 from requirements.schema import DataCenterSpec
@@ -37,6 +36,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Designer Agent demo (no execution).")
     parser.add_argument("--run-id", default="designer-demo")
     parser.add_argument("--runs-dir", default="runs", type=Path)
+    parser.add_argument("--models-config", default=None, type=Path)
     return parser.parse_args()
 
 
@@ -54,9 +54,9 @@ def main() -> None:
         entrypoint="generate_load_profile",
     )
     agent = DesignerAgent(
-        llm=MockDesignerLLM(),
         runs_dir=str(args.runs_dir),
         run_id=args.run_id,
+        models_config_path=args.models_config,
     )
     result = agent.design(spec, programmer, programmer.source_code)
     print(f"spec_hash={result.spec_hash}")

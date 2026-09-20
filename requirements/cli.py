@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from requirements.llm import MockRequirementsLLM
 from requirements.requirements_agent import RequirementsAgent
 
 
@@ -24,6 +23,7 @@ def parse_args() -> argparse.Namespace:
         default=[],
         help="Process one message and exit. Repeat for a scripted conversation.",
     )
+    parser.add_argument("--models-config", default=None, type=Path)
     return parser.parse_args()
 
 
@@ -43,9 +43,9 @@ def print_result(result) -> None:
 def main() -> None:
     args = parse_args()
     agent = RequirementsAgent(
-        llm=MockRequirementsLLM(),
         runs_dir=str(args.runs_dir),
         run_id=args.run_id,
+        models_config_path=args.models_config,
     )
     if args.message:
         for message in args.message:
