@@ -27,7 +27,7 @@ def build_requirements_prompt(
     *,
     templates: dict[str, str] | None = None,
 ) -> str:
-    """Return the complete LLM context for one requirements turn."""
+    """Return the complete LLM context for one requirements extraction turn."""
     prompts = templates or load_prompt_templates()
     confirmed = {
         name: value
@@ -65,6 +65,40 @@ def build_requirements_prompt(
         latest_user_message,
         "### EXPECTED STRUCTURED RESPONSE",
         prompts["expected_response"].strip(),
+    ]
+    return "\n\n".join(sections)
+
+
+def build_communicator_prompt(
+    spec: DataCenterSpec,
+    current_state: RequirementsState,
+    latest_user_message: str,
+    *,
+    templates: dict[str, str] | None = None,
+) -> str:
+    """Prompt for post-checklist HumanEvalComm-style clarification review."""
+    prompts = templates or load_prompt_templates()
+    confirmed = {
+        name: value
+        for name, value in current_state.spec.model_dump().items()
+        if value is not None and name in current_state.field_sources
+    }
+    sections = [
+        prompts["communicator_instructions"].strip(),
+        "### CHECKLIST STATUS",
+        "Deterministic readiness checklist PASSED. All required fields are present and valid.",
+        "### VALIDATED DATACENTERSPEC",
+        _dump(spec.model_dump()),
+        "### KNOWN USER-CONFIRMED VALUES",
+        _dump(confirmed) if confirmed else "(none)",
+        "### ORIGINAL USER REQUEST",
+        current_state.original_user_request or "(none)",
+        "### LATEST USER MESSAGE",
+        latest_user_message,
+        "### AMBIGUITIES NOTED EARLIER",
+        _list(current_state.ambiguities),
+        "### RESPONSE",
+        "Return NO_QUESTIONS or JSON with decision/questions/reasons.",
     ]
     return "\n\n".join(sections)
 

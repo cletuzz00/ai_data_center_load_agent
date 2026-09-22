@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from llm.client import OpenAICompatClient
 from llm.config import RoleModelConfig, load_role_config
+from requirements.communicator import parse_communicator_payload
 from requirements.llm import parse_extraction_payload
-from requirements.schema import RequirementsExtraction
+from requirements.schema import CommunicatorReview, RequirementsExtraction
 
 
 class OpenAICompatRequirementsLLM:
@@ -19,3 +20,18 @@ class OpenAICompatRequirementsLLM:
 
     def extract_requirements(self, prompt: str) -> RequirementsExtraction:
         return parse_extraction_payload(self.client.complete(prompt))
+
+
+class OpenAICompatCommunicatorLLM:
+    """Post-checklist clarification review. Shares requirements role config."""
+
+    def __init__(
+        self,
+        client: OpenAICompatClient | None = None,
+        config: RoleModelConfig | None = None,
+    ) -> None:
+        self.config = config or load_role_config("requirements")
+        self.client = client or OpenAICompatClient.from_config(self.config)
+
+    def review(self, prompt: str) -> CommunicatorReview:
+        return parse_communicator_payload(self.client.complete(prompt))

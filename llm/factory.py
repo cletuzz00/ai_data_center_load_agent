@@ -27,6 +27,25 @@ def build_requirements_llm(
     raise ValueError(f"unknown requirements provider: {cfg.provider}")
 
 
+def build_communicator_llm(
+    path: Path | str | None = None,
+    *,
+    config: RoleModelConfig | None = None,
+    client: OpenAICompatClient | None = None,
+) -> Any:
+    """Reuse the requirements role config; mock returns NO_QUESTIONS."""
+    from requirements.communicator import MockCommunicatorLLM
+    from requirements.providers.openai_compat import OpenAICompatCommunicatorLLM
+
+    cfg = config or load_role_config("requirements", path)
+    provider = cfg.normalized_provider
+    if provider in MOCK_PROVIDERS:
+        return MockCommunicatorLLM()
+    if provider in REAL_PROVIDERS:
+        return OpenAICompatCommunicatorLLM(client=client, config=cfg)
+    raise ValueError(f"unknown communicator provider: {cfg.provider}")
+
+
 def build_programmer_llm(
     path: Path | str | None = None,
     *,

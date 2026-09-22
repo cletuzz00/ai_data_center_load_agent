@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from requirements.communicator import MockCommunicatorLLM
 from requirements.llm import MockRequirementsLLM, parse_extraction_payload
 from requirements.requirements_agent import RequirementsAgent
-from requirements.schema import RequirementsExtraction
+from requirements.schema import CommunicatorReview, RequirementsExtraction
 from requirements.storage import load_state, read_history
 from requirements.validator import evaluate_readiness
 
@@ -144,3 +145,60 @@ def test_canned_extraction_is_used_when_provided(tmp_path: Path) -> None:
     )
     result = agent.process("ignore this text")
     assert result.state.spec.site_capacity_mw == 50
+
+
+def test_communicator_questions_block_ready(tmp_path: Path) -> None:
+    review = CommunicatorReview(
+        decision="needs_clarification",
+        questions=["Is 'training' continuous or with batch idle periods?"],
+        reasons=["ambiguous: training schedule"],
+    )
+    agent = RequirementsAgent(
+        llm=MockRequirementsLLM(),
+        communicator=MockCommunicatorLLM(canned=[review]),
+        runs_dir=str(tmp_path),
+        run_id="comm-block",
+    )
+    result = agent.process(FULL_BASELINE)
+    assert result.status == "needs_clarification"
+    assert result.state.ready_for_programming is False
+    assert result.spec is None
+    assert "training" in result.questions[0].lower()
+    history = read_history(tmp_path, "comm-block")
+    assert any(event["event"] == "COMMUNICATOR_REVIEW" for event in history)
+    assert not any(event["event"] == "REQUIREMENTS_READY" for event in history)
+
+
+def test_communicator_no_questions_allows_ready(tmp_path: Path) -> None:
+    agent = RequirementsAgent(
+        llm=MockRequirementsLLM(),
+        communicator=MockCommunicatorLLM(),
+        runs_dir=str(tmp_path),
+        run_id="comm-ok",
+    )
+    result = agent.process(FULL_BASELINE)
+    assert result.status == "ready_for_programming"
+    assert result.state.ready_for_programming is True
+    history = read_history(tmp_path, "comm-ok")
+    assert any(event["event"] == "COMMUNICATOR_REVIEW" for event in history)
+    assert any(event["event"] == "REQUIREMENTS_READY" for event in history)
+
+
+def test_communicator_skipped_when_checklist_fails(tmp_path: Path) -> None:
+    review = CommunicatorReview(
+        decision="needs_clarification",
+        questions=["Should never be asked"],
+        reasons=["test"],
+    )
+    agent = RequirementsAgent(
+        llm=MockRequirementsLLM(),
+        communicator=MockCommunicatorLLM(canned=[review]),
+        runs_dir=str(tmp_path),
+        run_id="comm-skip",
+    )
+    result = agent.process(INCOMPLETE_100MW)
+    assert result.status == "needs_clarification"
+    history = read_history(tmp_path, "comm-skip")
+    assert not any(event["event"] == "COMMUNICATOR_REVIEW" for event in history)
+    # Canned review unused — still available on next ready pass.
+    assert agent.communicator.review("x").questions == ["Should never be asked"]

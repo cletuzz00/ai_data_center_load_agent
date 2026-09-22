@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from requirements.llm import parse_extraction_payload
-from requirements.prompt_builder import build_requirements_prompt
+from requirements.prompt_builder import build_communicator_prompt, build_requirements_prompt
 from requirements.schema import DataCenterSpec, RequirementsState
 from requirements.storage import utc_now
 from requirements.validator import evaluate_readiness
@@ -50,3 +50,40 @@ def test_parse_extraction_drops_ready_flag() -> None:
     )
     assert extraction.extracted_fields == {"pue": 1.2}
     assert "ready" not in extraction.model_dump()
+
+
+def test_communicator_prompt_contains_sections() -> None:
+    now = utc_now()
+    state = RequirementsState(
+        run_id="comm-prompt",
+        original_user_request="Build a 100 MW training load model.",
+        spec=DataCenterSpec(
+            site_capacity_mw=100,
+            number_of_servers=10_000,
+            gpus_per_server=8,
+            gpu_idle_w=100,
+            gpu_max_w=700,
+            psu_efficiency=0.94,
+            pue=1.3,
+            power_factor=0.95,
+            workload_type="training",
+            duration_hours=1,
+            timestep_seconds=1,
+        ),
+        field_sources={"site_capacity_mw": "user_turn_1"},
+        created_at=now,
+        updated_at=now,
+    )
+    prompt = build_communicator_prompt(state.spec, state, "Confirm mixed vs training.")
+    for section in (
+        "### CHECKLIST STATUS",
+        "### VALIDATED DATACENTERSPEC",
+        "### KNOWN USER-CONFIRMED VALUES",
+        "### ORIGINAL USER REQUEST",
+        "### LATEST USER MESSAGE",
+        "### AMBIGUITIES NOTED EARLIER",
+        "Confirm mixed vs training.",
+        "NO_QUESTIONS",
+    ):
+        assert section in prompt
+    assert "communicator" in prompt.lower() or "clarifying" in prompt.lower()

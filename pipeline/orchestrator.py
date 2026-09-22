@@ -8,10 +8,11 @@ from uuid import uuid4
 from designer.agent import DesignerAgent
 from designer.provider import DesignerLLM
 from executor.executor import CodeExecutor
-from llm.factory import build_designer_llm, build_programmer_llm, build_requirements_llm
+from llm.factory import build_designer_llm, build_programmer_llm
 from pipeline.models import PipelineResult, PipelineStatus
 from programmer.agent import ProgrammerAgent
 from programmer.provider import ProgrammerLLM
+from requirements.communicator import CommunicatorLLM
 from requirements.llm import RequirementsLLM
 from requirements.requirements_agent import RequirementsAgent
 from requirements.schema import RequirementsAgentResult
@@ -25,6 +26,7 @@ class Pipeline:
         *,
         models_config_path: Path | str | None = None,
         requirements_llm: RequirementsLLM | None = None,
+        communicator_llm: CommunicatorLLM | None = None,
         programmer_llm: ProgrammerLLM | None = None,
         designer_llm: DesignerLLM | None = None,
         executor: CodeExecutor | None = None,
@@ -33,7 +35,8 @@ class Pipeline:
         self.run_id = run_id or uuid4().hex
         self.models_config_path = models_config_path
         self.requirements = RequirementsAgent(
-            llm=requirements_llm or build_requirements_llm(models_config_path),
+            llm=requirements_llm,
+            communicator=communicator_llm,
             runs_dir=runs_dir,
             run_id=self.run_id,
             models_config_path=models_config_path,

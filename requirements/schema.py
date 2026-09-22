@@ -18,6 +18,7 @@ class _OpenModel(BaseModel):
 WorkloadType = Literal["training", "inference", "mixed", "synthetic"]
 AssumptionStatus = Literal["proposed", "accepted", "rejected"]
 AgentStatus = Literal["needs_clarification", "ready_for_programming"]
+CommunicatorDecision = Literal["no_questions", "needs_clarification"]
 
 
 class DataCenterSpec(_StrictModel):
@@ -86,6 +87,14 @@ class RequirementsExtraction(_OpenModel):
     proposed_assumptions: list[str] = Field(default_factory=list)
     clarification_questions: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
+
+
+class CommunicatorReview(_OpenModel):
+    """HumanEvalComm-style review after the deterministic checklist passes."""
+
+    decision: CommunicatorDecision = "no_questions"
+    questions: list[str] = Field(default_factory=list)
+    reasons: list[str] = Field(default_factory=list)
 
 
 class ReadinessResult(_StrictModel):

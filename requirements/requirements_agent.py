@@ -5,11 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 from uuid import uuid4
 
-from llm.factory import build_requirements_llm
+from llm.factory import build_communicator_llm, build_requirements_llm
+from requirements.communicator import CommunicatorLLM, MockCommunicatorLLM
 from requirements.llm import RequirementsLLM
 from requirements.policy import FIELD_LABELS, MAX_CLARIFICATION_QUESTIONS, REQUIRED_FOR_BASELINE
-from requirements.prompt_builder import build_requirements_prompt
+from requirements.prompt_builder import build_communicator_prompt, build_requirements_prompt
 from requirements.schema import (
+    CommunicatorReview,
     DataCenterSpec,
     ReadinessResult,
     RequirementsAgentResult,
@@ -19,6 +21,7 @@ from requirements.schema import (
 from requirements.state import merge_extraction
 from requirements.storage import (
     EVENT_CLARIFICATION_REQUESTED,
+    EVENT_COMMUNICATOR_REVIEW,
     EVENT_EXTRACTION_RESULT,
     EVENT_REQUIREMENTS_READY,
     EVENT_STATE_UPDATED,
@@ -40,9 +43,18 @@ class RequirementsAgent:
         runs_dir: str = "runs",
         run_id: str | None = None,
         *,
+        communicator: CommunicatorLLM | None = None,
         models_config_path: Path | str | None = None,
     ) -> None:
-        self.llm = llm or build_requirements_llm(models_config_path)
+        if llm is None:
+            self.llm = build_requirements_llm(models_config_path)
+            # Same requirements role config as extraction.
+            self.communicator = communicator or build_communicator_llm(models_config_path)
+        else:
+            # Injected extractor (typical offline tests): default communicator is
+            # MockCommunicatorLLM → NO_QUESTIONS so checklist-ready stays green.
+            self.llm = llm
+            self.communicator = communicator or MockCommunicatorLLM()
         self.runs_dir = runs_dir
         self.run_id = run_id or uuid4().hex
 
@@ -95,9 +107,96 @@ class RequirementsAgent:
                 "conflicting_fields": readiness.conflicting_fields,
                 "warnings": readiness.warnings,
                 "clarification_questions": questions,
-                "ready_for_programming": readiness.ready,
+                "ready_for_programming": False,
                 "revision_number": state.revision_number + 1,
                 "updated_at": now,
+            }
+        )
+
+        if not readiness.ready:
+            save_state(state, self.runs_dir)
+            append_history(
+                self.runs_dir,
+                state.run_id,
+                EVENT_STATE_UPDATED,
+                {"changes": merged.changes, "field_sources": state.field_sources},
+                state.revision_number,
+            )
+            append_history(
+                self.runs_dir,
+                state.run_id,
+                EVENT_VALIDATION_RESULT,
+                readiness.model_dump(),
+                state.revision_number,
+            )
+            append_history(
+                self.runs_dir,
+                state.run_id,
+                EVENT_CLARIFICATION_REQUESTED,
+                {"questions": questions},
+                state.revision_number,
+            )
+            return RequirementsAgentResult(
+                status="needs_clarification",
+                state=state,
+                questions=questions,
+                spec=None,
+            )
+
+        # Checklist passed — communicator may still open ambiguity questions.
+        comm_prompt = build_communicator_prompt(state.spec, state, user_message)
+        review = self.communicator.review(comm_prompt)
+        append_history(
+            self.runs_dir,
+            state.run_id,
+            EVENT_VALIDATION_RESULT,
+            readiness.model_dump(),
+            state.revision_number,
+        )
+        append_history(
+            self.runs_dir,
+            state.run_id,
+            EVENT_COMMUNICATOR_REVIEW,
+            review.model_dump(),
+            state.revision_number,
+        )
+
+        if _communicator_blocking(review):
+            capped = review.questions[:MAX_CLARIFICATION_QUESTIONS]
+            state = state.model_copy(
+                update={
+                    "clarification_questions": capped,
+                    "ready_for_programming": False,
+                    "updated_at": utc_now(),
+                }
+            )
+            save_state(state, self.runs_dir)
+            append_history(
+                self.runs_dir,
+                state.run_id,
+                EVENT_STATE_UPDATED,
+                {"changes": merged.changes, "field_sources": state.field_sources},
+                state.revision_number,
+            )
+            append_history(
+                self.runs_dir,
+                state.run_id,
+                EVENT_CLARIFICATION_REQUESTED,
+                {"questions": capped, "source": "communicator"},
+                state.revision_number,
+            )
+            return RequirementsAgentResult(
+                status="needs_clarification",
+                state=state,
+                questions=capped,
+                spec=None,
+            )
+
+        state = state.model_copy(
+            update={
+                "clarification_questions": [],
+                "ready_for_programming": True,
+                "updated_at": utc_now(),
             }
         )
         save_state(state, self.runs_dir)
@@ -111,37 +210,15 @@ class RequirementsAgent:
         append_history(
             self.runs_dir,
             state.run_id,
-            EVENT_VALIDATION_RESULT,
-            readiness.model_dump(),
-            state.revision_number,
-        )
-        if readiness.ready:
-            append_history(
-                self.runs_dir,
-                state.run_id,
-                EVENT_REQUIREMENTS_READY,
-                {"spec": state.spec.model_dump()},
-                state.revision_number,
-            )
-            return RequirementsAgentResult(
-                status="ready_for_programming",
-                state=state,
-                questions=[],
-                spec=state.spec,
-            )
-
-        append_history(
-            self.runs_dir,
-            state.run_id,
-            EVENT_CLARIFICATION_REQUESTED,
-            {"questions": questions},
+            EVENT_REQUIREMENTS_READY,
+            {"spec": state.spec.model_dump()},
             state.revision_number,
         )
         return RequirementsAgentResult(
-            status="needs_clarification",
+            status="ready_for_programming",
             state=state,
-            questions=questions,
-            spec=None,
+            questions=[],
+            spec=state.spec,
         )
 
     def _load_or_create(self, user_message: str) -> RequirementsState:
@@ -155,6 +232,12 @@ class RequirementsAgent:
             created_at=now,
             updated_at=now,
         )
+
+
+def _communicator_blocking(review: CommunicatorReview) -> bool:
+    if review.decision == "no_questions":
+        return False
+    return bool([q for q in review.questions if str(q).strip()])
 
 
 def _combine_questions(
