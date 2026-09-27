@@ -1,0 +1,12 @@
+# Candidate selection policy. Deterministic Python only; never LLM-authored.
+# Energy / minimum power is intentionally NOT an objective here.
+require_execution_success: true
+require_tests_pass: true
+require_electrical_pass: true
+allow_baseline: true
+prefer_lower_peak_capacity_utilization: true
+prefer_lower_peak_ramp: true
+prefer_lower_warning_count: true
+use_electrical_score: true
+use_judge_as_tiebreaker: false
+tie_tolerance: 1.0e-6

@@ -4,79 +4,39 @@
 
 Build a Python system that generates electrical load time series for AI data centers.
 
-The final architecture will combine ideas from:
+The architecture combines:
 
-1. HumanEvalComm
-   - requirements clarification
-   - programmer
-   - test designer
+1. HumanEvalComm-style requirements clarification, programmer, and test designer
+2. GrowthHacker / ope-agent-style analyzer → coder → executor iterative optimization
+3. Deterministic feasibility, objective evaluation, selection, summarization, and final packaging
 
-2. GrowthHacker / ope-agent
-   - analyzer agent
-   - coder agent
-   - code executor
-   - iterative optimization
+LLMs propose and narrate. Deterministic Python executes, validates, selects, and packages.
 
-Do NOT implement the agents yet.
+## Current status
 
-## Current milestone
-
-Milestone 1 is a deterministic electrical load simulator.
-
-Build:
-
-workload
-→ GPU utilization
-→ GPU power
-→ server power
-→ IT power
-→ facility power
-→ active/reactive electrical load profile
-
-The output must be a pandas DataFrame and CSV.
+- **M1** — deterministic electrical load simulator (`electrical/`)
+- **M2** — deterministic ElectricalValidator (`validation/`)
+- **M3** — OptimizationOrchestrator + CandidateSelector
+- **Summarizer + Finalizer** — narrative + authoritative `final/` package
+- **Objective / Feasibility / Simple output** — `ObjectiveSpec`, `FeasibilityChecker`, primary total/IT/cooling/auxiliary CSV
 
 ## Engineering rules
 
-- Python 3.11+
-- Use type hints.
-- Use Pydantic for configuration.
-- Use NumPy for numerical calculations.
-- Use pandas for time-series output.
-- Use pytest for tests.
-- Keep electrical equations separate from agent code.
-- Do not use an LLM for deterministic electrical validation.
-- Never silently invent engineering assumptions.
-- Put configurable assumptions in YAML.
-- Every physical quantity must include its unit in variable names when practical.
-- All electrical functions must have unit tests.
+- Python 3.11+, type hints, Pydantic, NumPy/pandas, pytest
+- Keep electrical equations separate from agent code
+- No LLM for deterministic electrical validation or objective scoring
+- Never silently invent engineering assumptions; defaults live in YAML with provenance
+- Never allow LLM narrative to override deterministic electrical truth
+- Primary user output stays simple: total / IT / cooling / auxiliary power
 
-## Initial package structure
+## Package layout (high level)
 
-electrical/
-    schema.py
-    workload.py
-    gpu.py
-    server.py
-    facility.py
-    load_generator.py
+```
+electrical/   validation/   requirements/   programmer/   designer/
+executor/     judge/        analyzer/       pcoder/
+optimization/ selection/    summarizer/     finalization/
+objectives/   feasibility/  candidates/     experiments/
+pipeline/     config/       llm/            tests/        main.py
+```
 
-validation/
-    validator.py
-
-config/
-    datacenter.yaml
-
-tests/
-
-outputs/
-
-main.py
-
-## Development order
-
-M1: deterministic simulator
-M2: deterministic validator
-M3: GrowthHacker-style analyzer/coder agent loop
-M4: HumanEvalComm-style requirements clarification
-
-Do not proceed to the next milestone until tests for the current milestone pass.
+See [README.md](README.md) for architecture and primary output contract.

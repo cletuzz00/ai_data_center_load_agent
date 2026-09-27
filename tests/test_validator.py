@@ -10,7 +10,7 @@ import pytest
 
 from electrical.load_generator import generate_load_profile
 from electrical.schema import DatacenterConfig, load_datacenter_config
-from validation.validator import validate_load_profile
+from validation.m1_validator import validate_load_profile
 
 
 @pytest.fixture

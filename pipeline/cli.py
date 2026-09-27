@@ -47,6 +47,31 @@ def print_pipeline(result: PipelineResult) -> None:
         print(f"load_profile_path={result.execution_result.load_profile_path}")
         print(f"tests_passed={result.execution_result.tests_passed}")
         print(f"tests_failed={result.execution_result.tests_failed}")
+    if result.electrical_validation_result is not None:
+        ev = result.electrical_validation_result
+        print(f"electrical_validation_status={ev.status}")
+        print(f"electrical_validation_passed={ev.passed}")
+        print(f"electrical_validation_score={ev.score}")
+        print(f"validation_id={ev.validation_id}")
+    if result.judge_assessment is not None:
+        ja = result.judge_assessment
+        print(f"judge_status={ja.status}")
+        print(f"judge_verdict={ja.verdict}")
+        print(f"judge_id={ja.judge_id}")
+        print(f"judge_confidence={ja.confidence}")
+    if result.analysis_result is not None:
+        ar = result.analysis_result
+        print(f"analysis_status={ar.status}")
+        print(f"candidate_state={ar.candidate_state}")
+        print(f"recommended_next_action={ar.recommended_next_action}")
+        print(f"analysis_id={ar.analysis_id}")
+    if result.pcoder_result is not None:
+        pr = result.pcoder_result
+        print(f"pcoder_status={pr.status}")
+        print(f"candidate_id={pr.candidate_id}")
+        print(f"pcoder_generation_id={pr.generation_id}")
+        if pr.output_file:
+            print(f"pcoder_output_file={pr.output_file}")
     executed = result.execution_result is not None
     print(f"executed={str(executed).lower()}")
 

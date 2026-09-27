@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from analyzer.providers.mock import MockAnalyzerLLM
 from designer.providers.mock import MockDesignerLLM
+from judge.providers.mock import MockJudgeLLM
+from pcoder.providers.mock import MockPCoderLLM
 from pipeline.orchestrator import Pipeline
 from programmer.models import ProgrammerGeneration
 from programmer.providers.mock import MockProgrammerLLM, default_generation
@@ -24,6 +27,7 @@ READY_FIELDS = {
     "psu_efficiency": 0.95,
     "pue": 1.2,
     "power_factor": 0.95,
+        "cooling_fraction_of_overhead": 0.85,
     "workload_type": "training",
     "duration_hours": 1,
     "timestep_seconds": 60,
@@ -40,6 +44,9 @@ def test_incomplete_message_does_not_call_programmer(tmp_path: Path) -> None:
         requirements_llm=MockRequirementsLLM(),
         programmer_llm=programmer,
         designer_llm=designer,
+        judge_llm=MockJudgeLLM(),
+        analyzer_llm=MockAnalyzerLLM(),
+        pcoder_llm=MockPCoderLLM(),
     )
     result = pipeline.run(["Generate an electrical load profile for a 100 MW AI data center."])
     assert result.status == "needs_clarification"
@@ -52,6 +59,7 @@ def test_incomplete_message_does_not_call_programmer(tmp_path: Path) -> None:
 def test_ready_path_runs_programmer_designer_executor(tmp_path: Path) -> None:
     programmer = MockProgrammerLLM()
     designer = MockDesignerLLM()
+    pcoder = MockPCoderLLM()
     pipeline = Pipeline(
         runs_dir=str(tmp_path),
         run_id="pipe-ready",
@@ -60,6 +68,9 @@ def test_ready_path_runs_programmer_designer_executor(tmp_path: Path) -> None:
         ),
         programmer_llm=programmer,
         designer_llm=designer,
+        judge_llm=MockJudgeLLM(),
+        analyzer_llm=MockAnalyzerLLM(),
+        pcoder_llm=pcoder,
     )
     result = pipeline.run(["Use the complete baseline specification."])
     assert programmer.calls == 1
@@ -71,6 +82,17 @@ def test_ready_path_runs_programmer_designer_executor(tmp_path: Path) -> None:
     if result.status == "success":
         assert result.execution_result.tests_passed is not None
         assert result.execution_result.load_profile_path is not None
+        assert result.electrical_validation_result is not None
+        assert result.judge_assessment is not None
+        assert result.judge_assessment.status in {"completed", "judge_error"}
+        assert result.analysis_result is not None
+        assert result.analysis_result.status in {"completed", "analysis_error"}
+        if (
+            result.analysis_result.status == "completed"
+            and result.analysis_result.recommended_next_action
+            in {"repair_candidate", "improve_candidate", "no_change_needed"}
+        ):
+            assert result.pcoder_result is not None
 
 
 def test_generation_failed_stops_before_designer(tmp_path: Path) -> None:
@@ -94,6 +116,9 @@ def test_generation_failed_stops_before_designer(tmp_path: Path) -> None:
         ),
         programmer_llm=programmer,
         designer_llm=designer,
+        judge_llm=MockJudgeLLM(),
+        analyzer_llm=MockAnalyzerLLM(),
+        pcoder_llm=MockPCoderLLM(),
     )
     result = pipeline.run(["Complete spec."])
     assert result.status == "generation_failed"

@@ -1,0 +1,10 @@
+# ElectricalValidator tolerances and policy knobs.
+# Do not scatter magic numbers in check modules — load via ValidationToleranceConfig.
+
+rtol: 1.0e-6
+atol: 1.0e-6
+time_atol_seconds: 1.0e-6
+sample_count_tolerance: 0
+capacity_warning_percent: 95.0
+require_non_negative_reactive: true
+null_server_power_defaults_to_zero: true

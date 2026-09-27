@@ -1,0 +1,147 @@
+# Agentic AI Data-Center Load Generator
+
+Python system that generates electrical load time series for AI data centers, then iteratively improves candidate generators under deterministic electrical validation.
+
+LLMs propose, interpret, critique, analyze, improve, and summarize.  
+Deterministic Python executes, validates, enforces constraints, selects, verifies provenance, and packages authoritative results.
+
+**Never allow an LLM narrative to override deterministic electrical truth.**
+
+## Architecture
+
+```
+USER
+ │
+ ▼
+RequirementsAgent [LLM]
+ │
+ ▼
+DataCenterSpec + ObjectiveSpec
+ │
+ ▼
+FeasibilityChecker [deterministic]
+ │
+ ▼
+ProgrammerAgent [LLM]
+ │
+ ▼
+baseline.py
+ │
+ ▼
+DesignerAgent [LLM]
+ │
+ ▼
+tests
+ │
+ ▼
+OptimizationOrchestrator
+ │
+ ├──────────────────────────────────┐
+ │                                  │
+ ▼                                  │
+candidate                            │
+ │                                  │
+ ▼                                  │
+CodeExecutor [deterministic]        │
+ │                                  │
+ ▼                                  │
+ElectricalValidator [deterministic] │
+ │                                  │
+ ▼                                  │
+ObjectiveEvaluator [deterministic]  │
+ │                                  │
+ ▼                                  │
+optional JudgeAgent [LLM]           │
+ │                                  │
+ ▼                                  │
+AnalyzerAgent [LLM]                 │
+ │                                  │
+ ▼                                  │
+PCoderAgent [LLM]                   │
+ │                                  │
+ └──────── next candidate ──────────┘
+ │
+ ▼
+OptimizationResult
+ │
+ ▼
+CandidateSelector [deterministic]
+ │
+ ▼
+SelectionResult
+ │
+ ▼
+SummarizerAgent [LLM]
+ │
+ ▼
+Finalizer [deterministic]
+ │
+ ▼
+FINAL OUTPUT (simple primary package)
+```
+
+## Primary user-facing electrical contract
+
+`load_profile.csv` columns:
+
+```
+time_seconds,total_power_mw,it_power_mw,cooling_power_mw,auxiliary_power_mw
+```
+
+PUE convention (no double-counting):
+
+```
+total = it * pue
+overhead = total - it
+cooling = overhead * cooling_fraction_of_overhead
+auxiliary = overhead * (1 - cooling_fraction_of_overhead)
+```
+
+Default `cooling_fraction_of_overhead = 0.85` lives in [`config/facility_defaults.yaml`](config/facility_defaults.yaml).
+
+Detailed GPU/server/PF columns may appear in `load_profile_detailed.csv` for research.
+
+## Agent vs deterministic responsibilities
+
+| Component | Kind | Authority |
+|-----------|------|-----------|
+| RequirementsAgent | LLM | Produces `DataCenterSpec` (+ objectives) |
+| FeasibilityChecker | Deterministic | Blocks impossible specs before coding |
+| ProgrammerAgent | LLM | Writes `baseline.py` |
+| DesignerAgent | LLM | Writes pytest suite |
+| CodeExecutor | Deterministic | Runs candidate + tests |
+| ElectricalValidator | Deterministic | Pass/fail, score, metrics |
+| ObjectiveEvaluator | Deterministic | Target error / objective metrics |
+| JudgeAgent | LLM | Advisory critique (policy-gated) |
+| AnalyzerAgent | LLM | Diagnoses failure / objective miss |
+| PCoderAgent | LLM | Emits next candidate |
+| OptimizationOrchestrator | Deterministic control | Loop, hard gates, lineage |
+| CandidateSelector | Deterministic | Eligibility → objective → tie-break |
+| SummarizerAgent | LLM | Narrative over trusted context |
+| Finalizer | Deterministic | Simple final package + integrity |
+
+## Final package (primary)
+
+```
+final/
+  final_load_generator.py
+  load_profile.csv          # five primary columns only
+  specification.json
+  objective.json
+  metrics.json              # simplified totals / IT / cooling / aux
+  validation_report.md
+  final_summary.md          # includes DATA CENTER POWER SUMMARY
+  manifest.json
+```
+
+Optional research files: `load_profile_detailed.csv`, `metrics_detailed.json`, optimization summaries.
+
+## How to run mocked tests
+
+```bash
+PYTHONPATH=. pytest -q
+```
+
+## LLM configuration
+
+See `config/models.yaml`. Auth is never stored in YAML (`QWEN_API_KEY` / `OPENAI_API_KEY` if needed).

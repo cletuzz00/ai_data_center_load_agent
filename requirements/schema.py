@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class _StrictModel(BaseModel):
@@ -37,11 +37,27 @@ class DataCenterSpec(_StrictModel):
     psu_efficiency: float | None = None
     pue: float | None = None
     power_factor: float | None = None
+    cooling_fraction_of_overhead: float | None = None
     workload_type: WorkloadType | None = None
     duration_hours: float | None = None
     timestep_seconds: int | None = None
     max_ramp_mw_per_min: float | None = None
     random_seed: int | None = None
+
+    @field_validator("cooling_fraction_of_overhead")
+    @classmethod
+    def _cooling_fraction_bounds(cls, value: float | None) -> float | None:
+        if value is None:
+            return value
+        if not (0.0 <= value <= 1.0):
+            raise ValueError("cooling_fraction_of_overhead must be in [0, 1]")
+        return value
+
+    @property
+    def auxiliary_fraction_of_overhead(self) -> float | None:
+        if self.cooling_fraction_of_overhead is None:
+            return None
+        return 1.0 - self.cooling_fraction_of_overhead
 
 
 SPEC_FIELD_NAMES = tuple(DataCenterSpec.model_fields.keys())
@@ -65,6 +81,7 @@ SPEC_FLOAT_FIELDS = frozenset(
         "psu_efficiency",
         "pue",
         "power_factor",
+        "cooling_fraction_of_overhead",
         "duration_hours",
         "max_ramp_mw_per_min",
     }

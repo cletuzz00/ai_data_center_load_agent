@@ -1,14 +1,25 @@
-"""Run Requirements → Programmer → Designer → CodeExecutor. No auto-repair."""
+"""Run Requirements → Programmer → Designer → CodeExecutor → … → PCoder one-shot.
+
+No auto-repair loop. PCoder runs at most once after Analyzer when repair/improve
+is recommended; does not re-run executor/validator.
+"""
 
 from __future__ import annotations
 
 from pathlib import Path
 from uuid import uuid4
 
+from analyzer.agent import AnalyzerAgent
+from analyzer.provider import AnalyzerLLM
 from designer.agent import DesignerAgent
 from designer.provider import DesignerLLM
 from executor.executor import CodeExecutor
+from judge.agent import JudgeAgent
+from judge.provider import JudgeLLM
 from llm.factory import build_designer_llm, build_programmer_llm
+from pcoder.agent import PCoderAgent
+from pcoder.provider import PCoderLLM
+from feasibility.checker import FeasibilityChecker
 from pipeline.models import PipelineResult, PipelineStatus
 from programmer.agent import ProgrammerAgent
 from programmer.provider import ProgrammerLLM
@@ -16,6 +27,7 @@ from requirements.communicator import CommunicatorLLM
 from requirements.llm import RequirementsLLM
 from requirements.requirements_agent import RequirementsAgent
 from requirements.schema import RequirementsAgentResult
+from validation.validator import ElectricalValidator
 
 
 class Pipeline:
@@ -29,6 +41,9 @@ class Pipeline:
         communicator_llm: CommunicatorLLM | None = None,
         programmer_llm: ProgrammerLLM | None = None,
         designer_llm: DesignerLLM | None = None,
+        judge_llm: JudgeLLM | None = None,
+        analyzer_llm: AnalyzerLLM | None = None,
+        pcoder_llm: PCoderLLM | None = None,
         executor: CodeExecutor | None = None,
     ) -> None:
         self.runs_dir = runs_dir
@@ -54,6 +69,26 @@ class Pipeline:
             models_config_path=models_config_path,
         )
         self.executor = executor or CodeExecutor(runs_dir=runs_dir, run_id=self.run_id)
+        self.electrical_validator = ElectricalValidator(runs_dir=runs_dir)
+        self.judge = JudgeAgent(
+            llm=judge_llm,
+            runs_dir=runs_dir,
+            run_id=self.run_id,
+            models_config_path=models_config_path,
+        )
+        self.analyzer = AnalyzerAgent(
+            llm=analyzer_llm,
+            runs_dir=runs_dir,
+            run_id=self.run_id,
+            models_config_path=models_config_path,
+        )
+        self.pcoder = PCoderAgent(
+            llm=pcoder_llm,
+            runs_dir=runs_dir,
+            run_id=self.run_id,
+            models_config_path=models_config_path,
+        )
+        self.feasibility = FeasibilityChecker()
 
     def process_requirements(self, message: str) -> RequirementsAgentResult:
         return self.requirements.process(message)
@@ -88,6 +123,20 @@ class Pipeline:
                 requirements_result=requirements_result,
             )
 
+        feasibility = self.feasibility.check(requirements_result.spec)
+        if not feasibility.feasible:
+            return PipelineResult(
+                status="infeasible",
+                run_id=self.run_id,
+                spec=requirements_result.spec,
+                requirements_result=requirements_result,
+                error_reason=(
+                    "FeasibilityChecker blocked programming: "
+                    + "; ".join(i.message for i in feasibility.issues)
+                ),
+                questions=[i.message for i in feasibility.issues],
+            )
+
         programmer_result = self.programmer.generate(
             requirements_result=requirements_result
         )
@@ -120,6 +169,37 @@ class Pipeline:
             programmer_result,
             designer_result,
         )
+        electrical_validation_result = None
+        judge_assessment = None
+        analysis_result = None
+        pcoder_result = None
+        if requirements_result.spec is not None:
+            # Always validate (returns validation_error when no CSV) so Analyzer
+            # can diagnose execution failures.
+            electrical_validation_result = self.electrical_validator.validate(
+                requirements_result.spec,
+                execution_result,
+            )
+            judge_assessment = self.judge.evaluate(
+                requirements_result.spec,
+                programmer_result,
+                designer_result,
+                execution_result,
+                electrical_validation_result,
+            )
+            analysis_result = self.analyzer.analyze(
+                requirements_result.spec,
+                programmer_result,
+                designer_result,
+                execution_result,
+                electrical_validation_result,
+                judge_assessment,
+            )
+            pcoder_result = self._maybe_run_pcoder(
+                requirements_result.spec,
+                programmer_result,
+                analysis_result,
+            )
         status: PipelineStatus
         if execution_result.status == "success":
             status = "success"
@@ -133,4 +213,34 @@ class Pipeline:
             programmer_result=programmer_result,
             designer_result=designer_result,
             execution_result=execution_result,
+            electrical_validation_result=electrical_validation_result,
+            judge_assessment=judge_assessment,
+            analysis_result=analysis_result,
+            pcoder_result=pcoder_result,
         )
+
+    def _maybe_run_pcoder(self, spec, programmer_result, analysis_result):
+        if analysis_result is None:
+            return None
+        if analysis_result.status != "completed":
+            return None
+        action = analysis_result.recommended_next_action
+        if action == "no_change_needed":
+            return self.pcoder.generate_improved_code(
+                spec,
+                programmer_result.source_code,
+                analysis_result,
+                source_candidate_id="baseline",
+                source_strategy="baseline",
+                programmer_generation_id=programmer_result.generation_id,
+            )
+        if action in {"repair_candidate", "improve_candidate"}:
+            return self.pcoder.generate_improved_code(
+                spec,
+                programmer_result.source_code,
+                analysis_result,
+                source_candidate_id="baseline",
+                source_strategy="baseline",
+                programmer_generation_id=programmer_result.generation_id,
+            )
+        return None

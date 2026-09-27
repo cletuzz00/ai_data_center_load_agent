@@ -2,20 +2,30 @@
 
 from __future__ import annotations
 
-PROMPT_VERSION = "programmer_v2"
+PROMPT_VERSION = "programmer_v3"
 
 REQUIRED_ENTRYPOINT = "generate_load_profile"
 
-REQUIRED_COLUMNS = (
+# Primary user-facing electrical output contract.
+PRIMARY_COLUMNS = (
     "time_seconds",
+    "total_power_mw",
+    "it_power_mw",
+    "cooling_power_mw",
+    "auxiliary_power_mw",
+)
+
+# Internal / research columns. May be present for validation and debugging.
+DETAILED_COLUMNS = (
     "gpu_utilization",
     "gpu_power_w",
     "server_power_w",
-    "it_power_mw",
-    "facility_power_mw",
     "apparent_power_mva",
     "reactive_power_mvar",
 )
+
+# Generators should emit primary columns. Detailed columns are recommended.
+REQUIRED_COLUMNS = PRIMARY_COLUMNS
 
 TRUSTED_APIS = (
     "electrical.gpu.gpu_power_w",
@@ -23,6 +33,8 @@ TRUSTED_APIS = (
     "electrical.server.server_input_power_w",
     "electrical.facility.it_power_w",
     "electrical.facility.facility_power_w",
+    "electrical.facility.total_power_w",
+    "electrical.facility.overhead_breakdown_w",
     "electrical.facility.apparent_power_va",
     "electrical.facility.reactive_power_var",
 )
@@ -34,7 +46,10 @@ Trusted electrical APIs (import these; do not reimplement their equations):
 - electrical.server.server_internal_power_w(p_gpu_w, n_gpus, p_cpu_w, p_memory_w, p_misc_w)
 - electrical.server.server_input_power_w(p_server_internal_w, psu_efficiency)
 - electrical.facility.it_power_w(p_server_input_w, n_servers)
-- electrical.facility.facility_power_w(p_it_w, pue)
+- electrical.facility.total_power_w(p_it_w, pue)
+- electrical.facility.overhead_breakdown_w(p_it_w, pue, cooling_fraction_of_overhead)
+  -> (total_w, cooling_w, auxiliary_w)
+- electrical.facility.facility_power_w(p_it_w, pue)  # alias of total_power_w
 - electrical.facility.apparent_power_va(p_facility_w, power_factor)
 - electrical.facility.reactive_power_var(p_facility_w, s_facility_va)
 
@@ -46,18 +61,27 @@ Compose the physics functions above, then adapt units and column names.
 EQUATIONS_CONTRACT = """
 Power chain:
 
-GPU utilization -> GPU power -> server power -> IT power -> facility power
--> active and reactive electrical load -> DataFrame -> load_profile.csv
+GPU utilization -> GPU power -> server power -> IT power -> total facility power
+-> cooling + auxiliary overhead split -> DataFrame -> load_profile.csv
 
 P_gpu(t) = P_gpu_idle + utilization(t) * (P_gpu_max - P_gpu_idle)
 P_server_internal(t) = n_gpus * P_gpu(t) + P_cpu + P_memory + P_other
 P_server_input(t) = P_server_internal(t) / PSU_efficiency
 P_IT(t) = n_servers * P_server_input(t)
-P_facility(t) = P_IT(t) * PUE
-S(t) = P_facility(t) / power_factor
-Q(t) = sqrt(max(S(t)^2 - P_facility(t)^2, 0))
+P_total(t) = P_IT(t) * PUE
+overhead(t) = P_total(t) - P_IT(t)
+P_cooling(t) = overhead(t) * cooling_fraction_of_overhead
+P_auxiliary(t) = overhead(t) * (1 - cooling_fraction_of_overhead)
 
-Facility-level outputs use MW, MVA, and MVAR.
+Therefore:
+    P_total = P_IT + P_cooling + P_auxiliary
+    P_total = P_IT * PUE
+
+Do NOT also add cooling/auxiliary on top of PUE (that would double-count).
+
+Optional detailed outputs (MW/MVA/MVAR):
+S(t) = P_total(t) / power_factor
+Q(t) = sqrt(max(S(t)^2 - P_total(t)^2, 0))
 """
 
 OUTPUT_CONTRACT = """
@@ -65,9 +89,16 @@ Required function:
 
     def generate_load_profile(spec: DataCenterSpec) -> pandas.DataFrame
 
-Required columns:
-    time_seconds, gpu_utilization, gpu_power_w, server_power_w,
-    it_power_mw, facility_power_mw, apparent_power_mva, reactive_power_mvar
+Required PRIMARY columns (user-facing):
+    time_seconds, total_power_mw, it_power_mw, cooling_power_mw, auxiliary_power_mw
+
+Recommended DETAILED columns (research/validation):
+    gpu_utilization, gpu_power_w, server_power_w,
+    apparent_power_mva, reactive_power_mvar
+
+Use cooling_fraction_of_overhead from the spec (do not invent a split).
+If cooling_fraction_of_overhead is null, do not invent a value unless listed
+in assumptions_used and taken from the documented facility defaults policy.
 
 Required CLI (CodeExecutor runs exactly):
     python baseline.py --spec spec.json --output outputs/load_profile.csv

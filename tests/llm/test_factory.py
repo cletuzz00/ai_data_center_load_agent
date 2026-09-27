@@ -6,15 +6,23 @@ from pathlib import Path
 
 import pytest
 
+from analyzer.providers.mock import MockAnalyzerLLM
+from analyzer.providers.qwen import QwenAnalyzerLLM
 from designer.providers.mock import MockDesignerLLM
 from designer.providers.qwen import QwenDesignerLLM
 from llm.config import RoleModelConfig
 from llm.factory import (
+    build_analyzer_llm,
     build_communicator_llm,
     build_designer_llm,
+    build_judge_llm,
+    build_pcoder_llm,
     build_programmer_llm,
     build_requirements_llm,
+    build_summarizer_llm,
 )
+from pcoder.providers.mock import MockPCoderLLM
+from pcoder.providers.qwen import QwenPCoderLLM
 from programmer.providers.mock import MockProgrammerLLM
 from programmer.providers.qwen import QwenProgrammerLLM
 from requirements.communicator import MockCommunicatorLLM
@@ -23,11 +31,23 @@ from requirements.providers.openai_compat import (
     OpenAICompatCommunicatorLLM,
     OpenAICompatRequirementsLLM,
 )
+from judge.providers.mock import MockJudgeLLM
+from judge.providers.qwen import QwenJudgeLLM
+from summarizer.providers.mock import MockSummarizerLLM
+from summarizer.providers.qwen import QwenSummarizerLLM
 
 
 def _write_models(path: Path, provider: str) -> Path:
     lines: list[str] = []
-    for role in ("requirements", "programmer", "designer"):
+    for role in (
+        "requirements",
+        "programmer",
+        "designer",
+        "judge",
+        "analyzer",
+        "pcoder",
+        "summarizer",
+    ):
         lines.extend(
             [
                 f"{role}:",
@@ -45,6 +65,10 @@ def test_factory_mock_from_yaml(tmp_path: Path) -> None:
     assert isinstance(build_communicator_llm(config), MockCommunicatorLLM)
     assert isinstance(build_programmer_llm(config), MockProgrammerLLM)
     assert isinstance(build_designer_llm(config), MockDesignerLLM)
+    assert isinstance(build_judge_llm(config), MockJudgeLLM)
+    assert isinstance(build_analyzer_llm(config), MockAnalyzerLLM)
+    assert isinstance(build_pcoder_llm(config), MockPCoderLLM)
+    assert isinstance(build_summarizer_llm(config), MockSummarizerLLM)
 
 
 @pytest.mark.parametrize("provider", ["openai_compat", "qwen"])
@@ -54,12 +78,24 @@ def test_factory_real_constructs_without_http(tmp_path: Path, provider: str) -> 
     communicator = build_communicator_llm(config)
     programmer = build_programmer_llm(config)
     designer = build_designer_llm(config)
+    judge = build_judge_llm(config)
+    analyzer = build_analyzer_llm(config)
+    pcoder = build_pcoder_llm(config)
+    summarizer = build_summarizer_llm(config)
     assert isinstance(requirements, OpenAICompatRequirementsLLM)
     assert isinstance(communicator, OpenAICompatCommunicatorLLM)
     assert isinstance(programmer, QwenProgrammerLLM)
     assert isinstance(designer, QwenDesignerLLM)
+    assert isinstance(judge, QwenJudgeLLM)
+    assert isinstance(analyzer, QwenAnalyzerLLM)
+    assert isinstance(pcoder, QwenPCoderLLM)
+    assert isinstance(summarizer, QwenSummarizerLLM)
     assert requirements.client.model == "unit-test-model"
     assert communicator.client.model == "unit-test-model"
+    assert judge.client.model == "unit-test-model"
+    assert analyzer.client.model == "unit-test-model"
+    assert pcoder.client.model == "unit-test-model"
+    assert summarizer.client.model == "unit-test-model"
 
 
 def test_factory_unknown_provider() -> None:
@@ -68,3 +104,11 @@ def test_factory_unknown_provider() -> None:
         build_requirements_llm(config=config)
     with pytest.raises(ValueError, match="unknown communicator provider"):
         build_communicator_llm(config=config)
+    with pytest.raises(ValueError, match="unknown judge provider"):
+        build_judge_llm(config=RoleModelConfig(role="judge", provider="nope"))
+    with pytest.raises(ValueError, match="unknown analyzer provider"):
+        build_analyzer_llm(config=RoleModelConfig(role="analyzer", provider="nope"))
+    with pytest.raises(ValueError, match="unknown pcoder provider"):
+        build_pcoder_llm(config=RoleModelConfig(role="pcoder", provider="nope"))
+    with pytest.raises(ValueError, match="unknown summarizer provider"):
+        build_summarizer_llm(config=RoleModelConfig(role="summarizer", provider="nope"))

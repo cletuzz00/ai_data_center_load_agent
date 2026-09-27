@@ -8,8 +8,8 @@ import pandas as pd
 
 from electrical.facility import (
     apparent_power_va,
-    facility_power_w,
     it_power_w,
+    overhead_breakdown_w,
     reactive_power_var,
 )
 from electrical.gpu import gpu_power_w
@@ -25,8 +25,18 @@ LOAD_PROFILE_COLUMNS = (
     "p_server_input_w",
     "p_it_w",
     "p_facility_w",
+    "p_cooling_w",
+    "p_auxiliary_w",
     "s_facility_va",
     "q_facility_var",
+)
+
+PRIMARY_AGENT_COLUMNS = (
+    "time_seconds",
+    "total_power_mw",
+    "it_power_mw",
+    "cooling_power_mw",
+    "auxiliary_power_mw",
 )
 
 
@@ -47,7 +57,11 @@ def generate_load_profile(config: DatacenterConfig) -> pd.DataFrame:
         config.server.psu_efficiency,
     )
     p_it = it_power_w(p_server_input, config.facility.n_servers)
-    p_facility = facility_power_w(p_it, config.facility.pue)
+    p_facility, p_cooling, p_auxiliary = overhead_breakdown_w(
+        p_it,
+        config.facility.pue,
+        config.facility.cooling_fraction_of_overhead,
+    )
     s_facility = apparent_power_va(p_facility, config.facility.power_factor)
     q_facility = reactive_power_var(p_facility, s_facility)
 
@@ -60,6 +74,8 @@ def generate_load_profile(config: DatacenterConfig) -> pd.DataFrame:
             "p_server_input_w": p_server_input,
             "p_it_w": p_it,
             "p_facility_w": p_facility,
+            "p_cooling_w": p_cooling,
+            "p_auxiliary_w": p_auxiliary,
             "s_facility_va": s_facility,
             "q_facility_var": q_facility,
         }

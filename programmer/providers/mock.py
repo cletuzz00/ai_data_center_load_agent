@@ -16,8 +16,8 @@ import pandas as pd
 
 from electrical.facility import (
     apparent_power_va,
-    facility_power_w,
     it_power_w,
+    overhead_breakdown_w,
     reactive_power_var,
 )
 from electrical.gpu import gpu_power_w
@@ -39,6 +39,11 @@ def generate_load_profile(spec: DataCenterSpec) -> pd.DataFrame:
     p_cpu_w = spec.cpu_power_w if spec.cpu_power_w is not None else 0.0
     p_memory_w = spec.memory_power_w if spec.memory_power_w is not None else 0.0
     p_misc_w = spec.other_server_power_w if spec.other_server_power_w is not None else 0.0
+    cooling_fraction = (
+        spec.cooling_fraction_of_overhead
+        if spec.cooling_fraction_of_overhead is not None
+        else 0.85
+    )
     duration_s = float(spec.duration_hours) * 3600.0
     timestep_s = float(spec.timestep_seconds)
     n_steps = int(round(duration_s / timestep_s))
@@ -58,18 +63,20 @@ def generate_load_profile(spec: DataCenterSpec) -> pd.DataFrame:
     )
     p_input = server_input_power_w(p_internal, spec.psu_efficiency)
     p_it = it_power_w(p_input, spec.number_of_servers)
-    p_facility = facility_power_w(p_it, spec.pue)
-    s_va = apparent_power_va(p_facility, spec.power_factor)
-    q_var = reactive_power_var(p_facility, s_va)
+    p_total, p_cooling, p_aux = overhead_breakdown_w(p_it, spec.pue, cooling_fraction)
+    s_va = apparent_power_va(p_total, spec.power_factor)
+    q_var = reactive_power_var(p_total, s_va)
     time_seconds = np.arange(n_steps, dtype=np.float64) * timestep_s
     return pd.DataFrame(
         {
             "time_seconds": time_seconds,
+            "total_power_mw": p_total / WATTS_PER_MW,
+            "it_power_mw": p_it / WATTS_PER_MW,
+            "cooling_power_mw": p_cooling / WATTS_PER_MW,
+            "auxiliary_power_mw": p_aux / WATTS_PER_MW,
             "gpu_utilization": utilization,
             "gpu_power_w": p_gpu,
             "server_power_w": p_input,
-            "it_power_mw": p_it / WATTS_PER_MW,
-            "facility_power_mw": p_facility / WATTS_PER_MW,
             "apparent_power_mva": s_va / WATTS_PER_MW,
             "reactive_power_mvar": q_var / WATTS_PER_MW,
         }
@@ -106,13 +113,14 @@ class MockProgrammerLLM:
 def default_generation() -> ProgrammerGeneration:
     return ProgrammerGeneration(
         source_code=BASELINE_SOURCE,
-        explanation="Compose trusted electrical APIs with a seeded utilization adapter.",
+        explanation="Compose trusted electrical APIs with PUE overhead split.",
         dependencies=["numpy", "pandas", "electrical", "requirements"],
         assumptions_used=[
             "cpu_power_w defaults to 0.0 when null",
             "memory_power_w defaults to 0.0 when null",
             "other_server_power_w defaults to 0.0 when null",
             "random_seed defaults to 0 when null",
+            "cooling_fraction_of_overhead defaults to documented facility default 0.85 when null",
         ],
         warnings=[],
         expected_outputs=["load_profile.csv"],

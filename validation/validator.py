@@ -1,278 +1,296 @@
-"""Deterministic engineering checks for electrical load profiles.
+"""ElectricalValidator: deterministic agent-pipeline engineering validation.
 
-This module does not call an LLM. Every check is a numeric or temporal
-comparison against the generated profile and the configured assumptions.
+Does not call an LLM. Does not modify load_profile.csv or generated code.
 """
 
 from __future__ import annotations
 
-import numpy as np
+from pathlib import Path
+
 import pandas as pd
-from pydantic import BaseModel, ConfigDict
 
-from electrical.load_generator import LOAD_PROFILE_COLUMNS
-from electrical.schema import DatacenterConfig
-
-WATTS_PER_MW = 1_000_000.0
-VARS_PER_MVAR = 1_000_000.0
-RELATIVE_TOLERANCE = 1e-9
-ABSOLUTE_TOLERANCE_W = 1e-6
-
-ELECTRICAL_LOAD_COLUMNS = (
-    "p_gpu_w",
-    "p_server_internal_w",
-    "p_server_input_w",
-    "p_it_w",
-    "p_facility_w",
-    "s_facility_va",
-    "q_facility_var",
+from executor.models import ExecutionResult
+from programmer.fingerprint import spec_hash
+from requirements.policy import REQUIRED_FOR_BASELINE
+from requirements.schema import DataCenterSpec
+from requirements.storage import append_history, utc_now
+from validation.checks import EQUATION_CHECKS, validate_data_quality
+from validation.checks._helpers import violation
+from validation.config import ValidationToleranceConfig, config_hash, load_validator_config
+from validation.models import CheckResult, ElectricalMetrics, ElectricalValidationResult
+from validation.policy import VALIDATOR_VERSION
+from validation.provenance import file_sha256, new_validation_id, resolve_baseline_path
+from validation.scoring import compute_score
+from validation.storage import (
+    EVENT_BLOCKING_VIOLATION_FOUND,
+    EVENT_ELECTRICAL_VALIDATION_COMPLETED,
+    EVENT_ELECTRICAL_VALIDATION_FAILED,
+    EVENT_ELECTRICAL_VALIDATION_STARTED,
+    EVENT_VALIDATION_CHECK_COMPLETED,
+    write_validation_artifacts,
 )
 
-NUMERIC_COLUMNS = ("utilization",) + ELECTRICAL_LOAD_COLUMNS
 
+class ElectricalValidator:
+    def __init__(
+        self,
+        runs_dir: str | Path = "runs",
+        config_path: str | Path | None = None,
+    ) -> None:
+        self.runs_dir = str(runs_dir)
+        self.config_path = Path(config_path) if config_path is not None else None
+        self.config: ValidationToleranceConfig = load_validator_config(self.config_path)
+        self._config_hash = config_hash(self.config_path)
 
-class ValidationResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    def validate(
+        self,
+        spec: DataCenterSpec,
+        execution_result: ExecutionResult,
+    ) -> ElectricalValidationResult:
+        validation_id = new_validation_id()
+        now = utc_now()
+        digest = spec_hash(spec)
+        baseline_path = resolve_baseline_path(execution_result.load_profile_path)
+        baseline_digest = file_sha256(baseline_path) if baseline_path else None
 
-    passed: bool
-    failures: list[str]
-    warnings: list[str]
-    peak_it_mw: float
-    average_it_mw: float
-    peak_facility_mw: float
-    average_facility_mw: float
-    peak_reactive_mvar: float
-
-
-def validate_load_profile(
-    frame: pd.DataFrame,
-    config: DatacenterConfig,
-) -> ValidationResult:
-    """Return a structured engineering validation result. No LLM is used."""
-    failures: list[str] = []
-    warnings: list[str] = []
-
-    _check_required_columns(frame, failures)
-    if failures:
-        return _result(failures, warnings, frame)
-
-    if frame.empty:
-        failures.append("load profile is empty")
-        return _result(failures, warnings, frame)
-
-    numeric = {column: _as_float64(frame[column]) for column in NUMERIC_COLUMNS}
-    _check_finite(numeric, failures)
-    _check_non_negative_loads(numeric, failures)
-    _check_utilization_bounds(numeric["utilization"], failures)
-    _check_gpu_power_bounds(numeric["p_gpu_w"], config, failures)
-    _check_it_power_positive(numeric["p_it_w"], failures)
-    _check_facility_at_least_it(numeric["p_facility_w"], numeric["p_it_w"], failures)
-    _check_site_capacity(numeric["p_facility_w"], config, failures)
-    _check_power_factor(numeric["p_facility_w"], numeric["s_facility_va"], config, failures)
-    _check_reactive_non_negative(numeric["q_facility_var"], failures)
-    _check_timestamps_and_timestep(frame["timestamp"], config, failures, warnings)
-    _check_pue_consistency(numeric["p_facility_w"], numeric["p_it_w"], config, failures)
-
-    return _result(failures, warnings, frame)
-
-
-def _result(
-    failures: list[str],
-    warnings: list[str],
-    frame: pd.DataFrame,
-) -> ValidationResult:
-    return ValidationResult(
-        passed=len(failures) == 0,
-        failures=failures,
-        warnings=warnings,
-        peak_it_mw=_peak_mw(frame, "p_it_w"),
-        average_it_mw=_average_mw(frame, "p_it_w"),
-        peak_facility_mw=_peak_mw(frame, "p_facility_w"),
-        average_facility_mw=_average_mw(frame, "p_facility_w"),
-        peak_reactive_mvar=_peak_mvar(frame, "q_facility_var"),
-    )
-
-
-def _as_float64(series: pd.Series) -> np.ndarray:
-    return pd.to_numeric(series, errors="coerce").to_numpy(dtype=np.float64)
-
-
-def _finite_values(frame: pd.DataFrame, column: str) -> np.ndarray:
-    if column not in frame.columns or frame.empty:
-        return np.empty(0, dtype=np.float64)
-    values = _as_float64(frame[column])
-    return values[np.isfinite(values)]
-
-
-def _peak_mw(frame: pd.DataFrame, column: str) -> float:
-    values = _finite_values(frame, column)
-    if values.size == 0:
-        return float("nan")
-    return float(np.max(values) / WATTS_PER_MW)
-
-
-def _average_mw(frame: pd.DataFrame, column: str) -> float:
-    values = _finite_values(frame, column)
-    if values.size == 0:
-        return float("nan")
-    return float(np.mean(values) / WATTS_PER_MW)
-
-
-def _peak_mvar(frame: pd.DataFrame, column: str) -> float:
-    values = _finite_values(frame, column)
-    if values.size == 0:
-        return float("nan")
-    return float(np.max(values) / VARS_PER_MVAR)
-
-
-def _check_required_columns(frame: pd.DataFrame, failures: list[str]) -> None:
-    missing = [column for column in LOAD_PROFILE_COLUMNS if column not in frame.columns]
-    if missing:
-        failures.append("missing required columns: " + ", ".join(missing))
-
-
-def _check_finite(numeric: dict[str, np.ndarray], failures: list[str]) -> None:
-    for column, values in numeric.items():
-        if np.isnan(values).any():
-            failures.append(f"column '{column}' contains NaN values")
-        if np.isinf(values).any():
-            failures.append(f"column '{column}' contains infinite values")
-
-
-def _check_non_negative_loads(
-    numeric: dict[str, np.ndarray],
-    failures: list[str],
-) -> None:
-    for column in ELECTRICAL_LOAD_COLUMNS:
-        values = numeric[column]
-        finite = values[np.isfinite(values)]
-        if finite.size > 0 and np.any(finite < 0.0):
-            failures.append(f"column '{column}' contains negative electrical load")
-
-
-def _check_utilization_bounds(utilization: np.ndarray, failures: list[str]) -> None:
-    finite = utilization[np.isfinite(utilization)]
-    if finite.size > 0 and (np.any(finite < 0.0) or np.any(finite > 1.0)):
-        failures.append("GPU utilization is outside [0, 1]")
-
-
-def _check_gpu_power_bounds(
-    p_gpu_w: np.ndarray,
-    config: DatacenterConfig,
-    failures: list[str],
-) -> None:
-    finite = p_gpu_w[np.isfinite(p_gpu_w)]
-    if finite.size == 0:
-        return
-    below_idle = finite < config.gpu.p_idle_w - ABSOLUTE_TOLERANCE_W
-    above_max = finite > config.gpu.p_max_w + ABSOLUTE_TOLERANCE_W
-    if np.any(below_idle) or np.any(above_max):
-        failures.append("GPU power is outside configured [p_idle_w, p_max_w] bounds")
-
-
-def _check_it_power_positive(p_it_w: np.ndarray, failures: list[str]) -> None:
-    finite = p_it_w[np.isfinite(p_it_w)]
-    if finite.size > 0 and np.any(finite <= 0.0):
-        failures.append("IT power is not greater than 0")
-
-
-def _check_facility_at_least_it(
-    p_facility_w: np.ndarray,
-    p_it_w: np.ndarray,
-    failures: list[str],
-) -> None:
-    mask = np.isfinite(p_facility_w) & np.isfinite(p_it_w)
-    if np.any(p_facility_w[mask] + ABSOLUTE_TOLERANCE_W < p_it_w[mask]):
-        failures.append("facility power is less than IT power")
-
-
-def _check_site_capacity(
-    p_facility_w: np.ndarray,
-    config: DatacenterConfig,
-    failures: list[str],
-) -> None:
-    finite = p_facility_w[np.isfinite(p_facility_w)]
-    if finite.size > 0 and np.any(
-        finite > config.facility.site_capacity_w + ABSOLUTE_TOLERANCE_W
-    ):
-        failures.append("facility power exceeds configured site capacity")
-
-
-def _check_power_factor(
-    p_facility_w: np.ndarray,
-    s_facility_va: np.ndarray,
-    config: DatacenterConfig,
-    failures: list[str],
-) -> None:
-    if not (0.0 <= config.facility.power_factor <= 1.0):
-        failures.append("configured power factor is outside [0, 1]")
-
-    mask = np.isfinite(p_facility_w) & np.isfinite(s_facility_va)
-    active_w = p_facility_w[mask]
-    apparent_va = s_facility_va[mask]
-    if active_w.size == 0:
-        return
-    if np.any(apparent_va <= 0.0):
-        failures.append("apparent power is not greater than 0; power factor is undefined")
-        return
-    with np.errstate(divide="ignore", invalid="ignore"):
-        power_factor = active_w / apparent_va
-    if np.any(power_factor < 0.0) or np.any(power_factor > 1.0):
-        failures.append("power factor is outside [0, 1]")
-    if not np.allclose(
-        power_factor,
-        config.facility.power_factor,
-        rtol=RELATIVE_TOLERANCE,
-        atol=1e-12,
-    ):
-        failures.append("computed power factor does not match configured power_factor")
-
-
-def _check_reactive_non_negative(q_facility_var: np.ndarray, failures: list[str]) -> None:
-    finite = q_facility_var[np.isfinite(q_facility_var)]
-    if finite.size > 0 and np.any(finite < 0.0):
-        failures.append("reactive power is negative")
-
-
-def _check_timestamps_and_timestep(
-    timestamp: pd.Series,
-    config: DatacenterConfig,
-    failures: list[str],
-    warnings: list[str],
-) -> None:
-    stamps = pd.to_datetime(timestamp, errors="coerce")
-    if stamps.isna().any():
-        failures.append("timestamps contain invalid or missing values")
-        return
-    values = stamps.to_numpy(dtype="datetime64[ns]")
-    if values.size >= 2 and not np.all(values[1:] > values[:-1]):
-        failures.append("timestamps are not strictly increasing")
-    if values.size < 2:
-        warnings.append(
-            "timestep constancy not verified: profile has fewer than 2 samples"
+        append_history(
+            self.runs_dir,
+            execution_result.run_id,
+            EVENT_ELECTRICAL_VALIDATION_STARTED,
+            {
+                "validation_id": validation_id,
+                "execution_id": execution_result.execution_id,
+                "spec_hash": digest,
+            },
+            revision_number=0,
         )
-        return
-    deltas_s = (values[1:] - values[:-1]) / np.timedelta64(1, "s")
-    if not np.allclose(deltas_s, deltas_s[0], rtol=0.0, atol=1e-9):
-        failures.append("timestep is not constant")
-    if not np.allclose(deltas_s, config.time.timestep_s, rtol=0.0, atol=1e-9):
-        failures.append("timestep does not match configured timestep_s")
+
+        error = self._precondition_error(spec, execution_result, digest)
+        if error is not None:
+            result = self._error_result(
+                validation_id=validation_id,
+                execution_result=execution_result,
+                spec_hash_value=digest,
+                baseline_hash=baseline_digest,
+                reason=error,
+                created_at=now,
+            )
+            write_validation_artifacts(self.runs_dir, result)
+            append_history(
+                self.runs_dir,
+                execution_result.run_id,
+                EVENT_ELECTRICAL_VALIDATION_FAILED,
+                {
+                    "validation_id": validation_id,
+                    "reason": error,
+                    "status": result.status,
+                },
+                revision_number=0,
+            )
+            return result
+
+        frame = pd.read_csv(execution_result.load_profile_path)
+        check_results = self._run_checks(frame, spec)
+
+        for check in check_results:
+            append_history(
+                self.runs_dir,
+                execution_result.run_id,
+                EVENT_VALIDATION_CHECK_COMPLETED,
+                {
+                    "validation_id": validation_id,
+                    "check_name": check.check_name,
+                    "passed": check.passed,
+                    "skipped": check.skipped,
+                },
+                revision_number=0,
+            )
+
+        all_violations = [v for check in check_results for v in check.violations]
+        blocking = [v for v in all_violations if v.blocking]
+        warnings = [v for v in all_violations if not v.blocking]
+        for item in blocking:
+            append_history(
+                self.runs_dir,
+                execution_result.run_id,
+                EVENT_BLOCKING_VIOLATION_FOUND,
+                {"validation_id": validation_id, "code": item.code},
+                revision_number=0,
+            )
+
+        metrics = _merge_metrics(check_results, spec)
+        score = compute_score(check_results)
+        passed = len(blocking) == 0
+        failed_names = [
+            c.check_name for c in check_results if not c.passed and not c.skipped
+        ]
+        checks_total = len([c for c in check_results if not c.skipped])
+        checks_passed = len([c for c in check_results if c.passed and not c.skipped])
+        checks_failed = len(failed_names)
+
+        result = ElectricalValidationResult(
+            run_id=execution_result.run_id,
+            validation_id=validation_id,
+            execution_id=execution_result.execution_id,
+            status="passed" if passed else "failed",
+            spec_hash=digest,
+            passed=passed,
+            blocking_violations=blocking,
+            warnings=warnings,
+            metrics=metrics,
+            score=score,
+            checks_total=checks_total,
+            checks_passed=checks_passed,
+            checks_failed=checks_failed,
+            validator_version=VALIDATOR_VERSION,
+            created_at=now,
+            baseline_generation_id=execution_result.baseline_generation_id,
+            design_id=execution_result.design_id,
+            baseline_hash=baseline_digest,
+            config_hash=self._config_hash,
+            failed_check_names=failed_names,
+        )
+        write_validation_artifacts(self.runs_dir, result)
+        event = (
+            EVENT_ELECTRICAL_VALIDATION_COMPLETED
+            if passed
+            else EVENT_ELECTRICAL_VALIDATION_FAILED
+        )
+        append_history(
+            self.runs_dir,
+            execution_result.run_id,
+            event,
+            {
+                "validation_id": validation_id,
+                "status": result.status,
+                "passed": passed,
+                "score": score,
+                "checks_failed": checks_failed,
+            },
+            revision_number=0,
+        )
+        return result
+
+    def _precondition_error(
+        self,
+        spec: DataCenterSpec,
+        execution_result: ExecutionResult,
+        digest: str,
+    ) -> str | None:
+        if not execution_result.load_profile_path:
+            return (
+                "execution did not produce an accepted load_profile.csv; "
+                f"execution status={execution_result.status}"
+            )
+        path = Path(execution_result.load_profile_path)
+        if not path.is_file() or path.stat().st_size <= 0:
+            return f"load_profile.csv missing or empty: {path}"
+        if digest != execution_result.spec_hash:
+            return (
+                f"spec_hash mismatch: provided={digest} "
+                f"execution={execution_result.spec_hash}"
+            )
+        missing = [
+            name
+            for name in REQUIRED_FOR_BASELINE
+            if getattr(spec, name) is None
+        ]
+        if missing:
+            return "spec missing required fields: " + ", ".join(sorted(missing))
+        return None
+
+    def _run_checks(
+        self,
+        frame: pd.DataFrame,
+        spec: DataCenterSpec,
+    ) -> list[CheckResult]:
+        results: list[CheckResult] = []
+        try:
+            dq = validate_data_quality(frame, spec, self.config)
+        except Exception as exc:  # noqa: BLE001 — isolate validator bugs
+            dq = CheckResult(
+                check_name="data_quality",
+                passed=False,
+                violations=[
+                    violation(
+                        code="VALIDATION_CHECK_ERROR",
+                        category="contract",
+                        severity="critical",
+                        message=f"data_quality raised: {exc}",
+                    )
+                ],
+            )
+        results.append(dq)
+
+        skip_equations = (not dq.passed) or any(
+            v.code == "MISSING_REQUIRED_COLUMN" for v in dq.violations
+        )
+        for check_fn in EQUATION_CHECKS:
+            name = check_fn.__name__.removeprefix("validate_")
+            if skip_equations:
+                results.append(
+                    CheckResult(check_name=name, passed=False, skipped=True)
+                )
+                continue
+            try:
+                results.append(check_fn(frame, spec, self.config))
+            except Exception as exc:  # noqa: BLE001
+                results.append(
+                    CheckResult(
+                        check_name=name,
+                        passed=False,
+                        violations=[
+                            violation(
+                                code="VALIDATION_CHECK_ERROR",
+                                category="contract",
+                                severity="critical",
+                                message=f"{name} raised: {exc}",
+                            )
+                        ],
+                    )
+                )
+        return results
+
+    def _error_result(
+        self,
+        *,
+        validation_id: str,
+        execution_result: ExecutionResult,
+        spec_hash_value: str,
+        baseline_hash: str | None,
+        reason: str,
+        created_at: str,
+    ) -> ElectricalValidationResult:
+        return ElectricalValidationResult(
+            run_id=execution_result.run_id,
+            validation_id=validation_id,
+            execution_id=execution_result.execution_id,
+            status="validation_error",
+            spec_hash=spec_hash_value,
+            passed=False,
+            blocking_violations=[],
+            warnings=[],
+            metrics=ElectricalMetrics(),
+            score=0.0,
+            checks_total=0,
+            checks_passed=0,
+            checks_failed=0,
+            validator_version=VALIDATOR_VERSION,
+            created_at=created_at,
+            baseline_generation_id=execution_result.baseline_generation_id,
+            design_id=execution_result.design_id,
+            baseline_hash=baseline_hash,
+            config_hash=self._config_hash,
+            validation_error_reason=reason,
+        )
 
 
-def _check_pue_consistency(
-    p_facility_w: np.ndarray,
-    p_it_w: np.ndarray,
-    config: DatacenterConfig,
-    failures: list[str],
-) -> None:
-    mask = np.isfinite(p_facility_w) & np.isfinite(p_it_w)
-    if mask.sum() == 0:
-        return
-    expected_facility_w = p_it_w[mask] * config.facility.pue
-    if not np.allclose(
-        p_facility_w[mask],
-        expected_facility_w,
-        rtol=RELATIVE_TOLERANCE,
-        atol=ABSOLUTE_TOLERANCE_W,
-    ):
-        failures.append("PUE calculation is not internally consistent")
+def _merge_metrics(
+    check_results: list[CheckResult],
+    spec: DataCenterSpec,
+) -> ElectricalMetrics:
+    merged: dict = {"site_capacity_mw": float(spec.site_capacity_mw) if spec.site_capacity_mw is not None else None}
+    for check in check_results:
+        merged.update({k: v for k, v in check.metrics.items() if v is not None or k not in merged})
+    known = set(ElectricalMetrics.model_fields)
+    return ElectricalMetrics.model_validate({k: v for k, v in merged.items() if k in known})

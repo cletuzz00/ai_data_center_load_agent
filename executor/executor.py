@@ -62,6 +62,9 @@ class CodeExecutor:
         spec: DataCenterSpec,
         programmer_result: ProgrammerResult,
         designer_result: DesignerResult,
+        *,
+        candidate_source: str | None = None,
+        candidate_id: str = "baseline",
     ) -> ExecutionResult:
         started = time.monotonic()
         execution_id = next_execution_id(self.runs_dir, self.run_id)
@@ -70,6 +73,11 @@ class CodeExecutor:
         paths.logs_dir.mkdir(parents=True, exist_ok=True)
         digest = spec_hash(spec)
         revision = int(programmer_result.generation_metadata.get("spec_revision", 0))
+        program_source = (
+            candidate_source
+            if candidate_source is not None
+            else _baseline_source(programmer_result)
+        )
         self._history(
             EVENT_EXECUTOR_STARTED,
             {
@@ -77,11 +85,17 @@ class CodeExecutor:
                 "spec_hash": digest,
                 "baseline_generation_id": programmer_result.generation_id,
                 "design_id": designer_result.design_id,
+                "candidate_id": candidate_id,
             },
             revision,
         )
 
-        reasons = self._precondition_errors(spec, programmer_result, designer_result)
+        reasons = self._precondition_errors(
+            spec,
+            programmer_result,
+            designer_result,
+            program_source,
+        )
         if reasons:
             result = self._result(
                 execution_id=execution_id,
@@ -100,11 +114,10 @@ class CodeExecutor:
             )
             return result
 
-        baseline_source = _baseline_source(programmer_result)
         test_files = [Path(item) for item in designer_result.generated_test_files]
         prepare_workspace(
             paths,
-            baseline_source=baseline_source,
+            baseline_source=program_source,
             spec_json=spec.model_dump_json(indent=2),
             test_files=test_files,
         )
@@ -269,6 +282,7 @@ class CodeExecutor:
         spec: DataCenterSpec,
         programmer_result: ProgrammerResult,
         designer_result: DesignerResult,
+        source: str | None = None,
     ) -> list[str]:
         reasons: list[str] = []
         digest = spec_hash(spec)
@@ -281,7 +295,8 @@ class CodeExecutor:
             reasons.append("spec_hash does not match ProgrammerResult")
         if designer_result.spec_hash != digest:
             reasons.append("spec_hash does not match DesignerResult")
-        source = _baseline_source(programmer_result)
+        if source is None:
+            source = _baseline_source(programmer_result)
         if not source.strip():
             reasons.append("baseline source is empty")
         else:

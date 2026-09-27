@@ -78,6 +78,7 @@ class FacilityConfig(_StrictModel):
     pue: float = Field(ge=1)
     power_factor: float = Field(gt=0, le=1)
     site_capacity_w: float = Field(gt=0)
+    cooling_fraction_of_overhead: float = Field(default=0.85, ge=0.0, le=1.0)
 
 
 class DatacenterConfig(_StrictModel):

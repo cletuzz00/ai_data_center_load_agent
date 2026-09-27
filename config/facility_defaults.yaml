@@ -1,0 +1,6 @@
+# Documented facility-model defaults. Not vendor measurements.
+# Applied by requirements policy as proposed/defaulted assumptions with provenance.
+# Do not hard-code these values in physics call sites.
+
+cooling_fraction_of_overhead: 0.85
+# auxiliary_fraction_of_overhead = 1 - cooling_fraction_of_overhead

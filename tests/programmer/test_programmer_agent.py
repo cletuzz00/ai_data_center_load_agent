@@ -32,6 +32,7 @@ def ready_spec(**overrides: object) -> DataCenterSpec:
         "psu_efficiency": 0.95,
         "pue": 1.2,
         "power_factor": 0.95,
+        "cooling_fraction_of_overhead": 0.85,
         "workload_type": "training",
         "duration_hours": 24,
         "timestep_seconds": 60,
@@ -102,7 +103,7 @@ def test_d_structured_output(tmp_path: Path) -> None:
     assert result.dependencies
     assert result.entrypoint == "generate_load_profile"
     assert "spec_hash" in result.generation_metadata
-    assert result.generation_metadata["prompt_version"] == "programmer_v2"
+    assert result.generation_metadata["prompt_version"] == "programmer_v3"
     assert result.assumptions_used
 
 

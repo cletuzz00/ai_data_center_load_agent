@@ -60,7 +60,7 @@ from programmer.contracts import REQUIRED_COLUMNS
 
 
 def test_required_columns_listed() -> None:
-    assert "facility_power_mw" in REQUIRED_COLUMNS
+    assert "total_power_mw" in REQUIRED_COLUMNS
     assert "generate_load_profile" == "generate_load_profile"
 
 

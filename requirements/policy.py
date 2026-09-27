@@ -54,6 +54,7 @@ FIELD_LABELS = {
     "psu_efficiency": "PSU efficiency",
     "pue": "PUE",
     "power_factor": "power factor",
+    "cooling_fraction_of_overhead": "cooling fraction of facility overhead",
     "workload_type": "workload type",
     "duration_hours": "simulation duration (hours)",
     "timestep_seconds": "timestep (seconds)",

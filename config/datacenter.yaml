@@ -32,3 +32,6 @@ facility:
   power_factor: 0.95
   # PLACEHOLDER ASSUMPTION: site electrical capacity, watts.
   site_capacity_w: 2000000.0
+  # PLACEHOLDER ASSUMPTION: share of (total-IT) overhead attributed to cooling.
+  # See config/facility_defaults.yaml — keep in sync; do not hard-code in call sites.
+  cooling_fraction_of_overhead: 0.85

@@ -80,3 +80,75 @@ def build_designer_llm(
     if provider in REAL_PROVIDERS:
         return QwenDesignerLLM(client=client, config=cfg)
     raise ValueError(f"unknown designer provider: {cfg.provider}")
+
+
+def build_judge_llm(
+    path: Path | str | None = None,
+    *,
+    config: RoleModelConfig | None = None,
+    client: OpenAICompatClient | None = None,
+) -> Any:
+    from judge.providers.mock import MockJudgeLLM
+    from judge.providers.qwen import QwenJudgeLLM
+
+    cfg = config or load_role_config("judge", path)
+    provider = cfg.normalized_provider
+    if provider in MOCK_PROVIDERS:
+        return MockJudgeLLM()
+    if provider in REAL_PROVIDERS:
+        return QwenJudgeLLM(client=client, config=cfg)
+    raise ValueError(f"unknown judge provider: {cfg.provider}")
+
+
+def build_analyzer_llm(
+    path: Path | str | None = None,
+    *,
+    config: RoleModelConfig | None = None,
+    client: OpenAICompatClient | None = None,
+) -> Any:
+    from analyzer.providers.mock import MockAnalyzerLLM
+    from analyzer.providers.qwen import QwenAnalyzerLLM
+
+    cfg = config or load_role_config("analyzer", path)
+    provider = cfg.normalized_provider
+    if provider in MOCK_PROVIDERS:
+        return MockAnalyzerLLM()
+    if provider in REAL_PROVIDERS:
+        return QwenAnalyzerLLM(client=client, config=cfg)
+    raise ValueError(f"unknown analyzer provider: {cfg.provider}")
+
+
+def build_pcoder_llm(
+    path: Path | str | None = None,
+    *,
+    config: RoleModelConfig | None = None,
+    client: OpenAICompatClient | None = None,
+) -> Any:
+    from pcoder.providers.mock import MockPCoderLLM
+    from pcoder.providers.qwen import QwenPCoderLLM
+
+    cfg = config or load_role_config("pcoder", path)
+    provider = cfg.normalized_provider
+    if provider in MOCK_PROVIDERS:
+        return MockPCoderLLM()
+    if provider in REAL_PROVIDERS:
+        return QwenPCoderLLM(client=client, config=cfg)
+    raise ValueError(f"unknown pcoder provider: {cfg.provider}")
+
+
+def build_summarizer_llm(
+    path: Path | str | None = None,
+    *,
+    config: RoleModelConfig | None = None,
+    client: OpenAICompatClient | None = None,
+) -> Any:
+    from summarizer.providers.mock import MockSummarizerLLM
+    from summarizer.providers.qwen import QwenSummarizerLLM
+
+    cfg = config or load_role_config("summarizer", path)
+    provider = cfg.normalized_provider
+    if provider in MOCK_PROVIDERS:
+        return MockSummarizerLLM()
+    if provider in REAL_PROVIDERS:
+        return QwenSummarizerLLM(client=client, config=cfg)
+    raise ValueError(f"unknown summarizer provider: {cfg.provider}")
