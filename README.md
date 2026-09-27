@@ -136,6 +136,34 @@ final/
 
 Optional research files: `load_profile_detailed.csv`, `metrics_detailed.json`, optimization summaries.
 
+## How to run the agent pipeline
+
+End-to-end path (Requirements → Feasibility → Programmer → Designer → Optimization → Selection → Summarizer → Finalizer):
+
+```bash
+# Ollama must be running with models from config/models.yaml
+PYTHONPATH=. python -m pipeline \
+  --message "Model a 100 MW AI data center operating around 90 MW" \
+  --target-mw 90
+```
+
+Artifacts land under `runs/<run_id>/`; the simple package is `runs/<run_id>/final/`.
+
+Useful flags:
+
+- `--target-mw FLOAT` — set `ObjectiveSpec.target_total_power_mw`
+- `--max-iterations N` — override optimization loop budget
+- `--models-config PATH` — alternate models YAML
+- `--oneshot` — debug one-shot Pipeline (no optimization / final package)
+
+Interactive mode (omit `--message`) clarifies until the spec is ready, then runs the full chain.
+
+Deterministic M1 simulator (no agents):
+
+```bash
+PYTHONPATH=. python main.py --config config/datacenter.yaml --output outputs/load_profile.csv
+```
+
 ## How to run mocked tests
 
 ```bash

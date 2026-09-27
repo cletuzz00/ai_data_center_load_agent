@@ -1,0 +1,143 @@
+"""EndToEndRunner tests. Injected mocks only. No live model / network."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from analyzer.providers.mock import MockAnalyzerLLM
+from designer.providers.mock import MockDesignerLLM
+from judge.providers.mock import MockJudgeLLM
+from objectives.models import ObjectiveSpec
+from pcoder.providers.mock import MockPCoderLLM
+from pipeline.end_to_end import EndToEndRunner
+from pipeline.orchestrator import Pipeline
+from programmer.providers.mock import MockProgrammerLLM
+from requirements.llm import MockRequirementsLLM
+from requirements.schema import RequirementsExtraction
+from summarizer.providers.mock import MockSummarizerLLM
+
+
+READY_FIELDS = {
+    "site_capacity_mw": 100,
+    "number_of_servers": 10_000,
+    "gpus_per_server": 8,
+    "gpu_idle_w": 100,
+    "gpu_max_w": 700,
+    "cpu_power_w": 300,
+    "memory_power_w": 150,
+    "other_server_power_w": 100,
+    "psu_efficiency": 0.95,
+    "pue": 1.2,
+    "power_factor": 0.95,
+    "cooling_fraction_of_overhead": 0.85,
+    "workload_type": "training",
+    "duration_hours": 1,
+    "timestep_seconds": 60,
+    "random_seed": 42,
+}
+
+
+def _ready_requirements_llm() -> MockRequirementsLLM:
+    return MockRequirementsLLM(
+        canned=[RequirementsExtraction(extracted_fields=dict(READY_FIELDS))]
+    )
+
+
+def _runner(tmp_path: Path, *, requirements_llm=None, **kwargs) -> EndToEndRunner:
+    return EndToEndRunner(
+        runs_dir=str(tmp_path),
+        run_id=kwargs.pop("run_id", "e2e-test"),
+        requirements_llm=requirements_llm or _ready_requirements_llm(),
+        programmer_llm=kwargs.pop("programmer_llm", MockProgrammerLLM()),
+        designer_llm=kwargs.pop("designer_llm", MockDesignerLLM()),
+        judge_llm=kwargs.pop("judge_llm", MockJudgeLLM()),
+        analyzer_llm=kwargs.pop("analyzer_llm", MockAnalyzerLLM()),
+        pcoder_llm=kwargs.pop("pcoder_llm", MockPCoderLLM()),
+        summarizer_llm=kwargs.pop("summarizer_llm", MockSummarizerLLM()),
+        **kwargs,
+    )
+
+
+def test_clarification_does_not_call_programmer(tmp_path: Path) -> None:
+    programmer = MockProgrammerLLM()
+    runner = _runner(
+        tmp_path,
+        run_id="e2e-clarify",
+        requirements_llm=MockRequirementsLLM(),
+        programmer_llm=programmer,
+    )
+    result = runner.run(["Generate an electrical load profile for a 100 MW AI data center."])
+    assert result.status == "needs_clarification"
+    assert result.questions
+    assert result.finalization_result is None
+    assert not (tmp_path / runner.run_id / "final").exists()
+    assert programmer.calls == 0
+
+
+def test_infeasible_blocks_programmer(tmp_path: Path) -> None:
+    programmer = MockProgrammerLLM()
+    runner = _runner(tmp_path, run_id="e2e-infeas", programmer_llm=programmer)
+    objective = ObjectiveSpec(
+        target_total_power_mw=500.0,
+        field_sources={"target_total_power_mw": "user_confirmed"},
+    )
+    result = runner.run(
+        ["Use the complete baseline specification."],
+        objective=objective,
+    )
+    assert result.status == "infeasible"
+    assert result.error_reason is not None
+    assert result.programmer_result is None
+    assert result.finalization_result is None
+    assert programmer.calls == 0
+    assert not (tmp_path / runner.run_id / "final").exists()
+
+
+def test_happy_path_writes_final_package(tmp_path: Path) -> None:
+    runner = _runner(tmp_path, run_id="e2e-happy")
+    objective = ObjectiveSpec(
+        target_total_power_mw=50.0,
+        field_sources={"target_total_power_mw": "user_confirmed"},
+    )
+    result = runner.run(
+        ["Use the complete baseline specification."],
+        objective=objective,
+        max_iterations=1,
+    )
+    assert result.status in {"success", "selected", "no_eligible_candidate"}
+    assert result.optimization_result is not None
+    assert result.selection_result is not None
+    assert result.summary_result is not None
+    assert result.finalization_result is not None
+    final_dir = Path(result.finalization_result.final_directory)
+    assert final_dir.exists()
+    assert (final_dir / "manifest.json").exists()
+    if result.status == "success":
+        assert (final_dir / "load_profile.csv").exists()
+
+
+def test_oneshot_pipeline_has_no_finalization(tmp_path: Path) -> None:
+    pipeline = Pipeline(
+        runs_dir=str(tmp_path),
+        run_id="e2e-oneshot",
+        requirements_llm=_ready_requirements_llm(),
+        programmer_llm=MockProgrammerLLM(),
+        designer_llm=MockDesignerLLM(),
+        judge_llm=MockJudgeLLM(),
+        analyzer_llm=MockAnalyzerLLM(),
+        pcoder_llm=MockPCoderLLM(),
+    )
+    result = pipeline.run(["Use the complete baseline specification."])
+    assert result.status in {
+        "success",
+        "program_failed",
+        "tests_failed",
+        "timeout",
+        "executor_error",
+        "generation_failed",
+        "design_failed",
+    }
+    assert not hasattr(result, "finalization_result") or not getattr(
+        result, "finalization_result", None
+    )
+    assert not (tmp_path / "e2e-oneshot" / "final").exists()
