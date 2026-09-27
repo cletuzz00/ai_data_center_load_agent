@@ -96,9 +96,11 @@ Recommended DETAILED columns (research/validation):
     gpu_utilization, gpu_power_w, server_power_w,
     apparent_power_mva, reactive_power_mvar
 
-Use cooling_fraction_of_overhead from the spec (do not invent a split).
-If cooling_fraction_of_overhead is null, do not invent a value unless listed
-in assumptions_used and taken from the documented facility defaults policy.
+Use cooling_fraction_of_overhead from the spec when set.
+If cooling_fraction_of_overhead is null, use the documented facility default
+(config/facility_defaults.yaml, currently 0.85) for the overhead split and list
+that in assumptions_used. Electrical validation applies the same default when
+the field is unset.
 
 Required CLI (CodeExecutor runs exactly):
     python baseline.py --spec spec.json --output outputs/load_profile.csv

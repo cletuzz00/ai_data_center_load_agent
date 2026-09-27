@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from requirements.facility_defaults import default_cooling_fraction_of_overhead
 from requirements.schema import DataCenterSpec
 from validation.config import ValidationToleranceConfig
 from validation.models import ValidationViolation
@@ -57,11 +58,11 @@ def total_power_mw_series(frame: pd.DataFrame) -> np.ndarray:
 
 
 def resolve_cooling_fraction(spec: DataCenterSpec) -> float:
+    """Return cooling fraction for validation; unset uses documented facility default."""
     if spec.cooling_fraction_of_overhead is None:
-        raise ValueError(
-            "cooling_fraction_of_overhead is required for overhead validation"
-        )
-    value = float(spec.cooling_fraction_of_overhead)
+        value = float(default_cooling_fraction_of_overhead())
+    else:
+        value = float(spec.cooling_fraction_of_overhead)
     if not (0.0 <= value <= 1.0):
         raise ValueError(
             f"cooling_fraction_of_overhead must be in [0, 1], got {value}"
