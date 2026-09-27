@@ -77,5 +77,10 @@ system_instructions: |
   - Include tests/conftest.py and tests/test_*.py under the design directory.
   - content is the full Python source as a JSON string.
   - Tests must reference generate_load_profile.
+  - Every test module that uses pd / DataFrame / Series MUST include
+    `import pandas as pd` (and `import numpy as np` if using np). Do not assume
+    pandas is injected by conftest.
+  - Prefer: `assert isinstance(profile, pd.DataFrame)` only after importing pandas.
+  - Each test file must be independently importable and executable by pytest.
 
   Do not return tests_passed.

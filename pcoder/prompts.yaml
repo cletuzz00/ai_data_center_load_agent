@@ -17,6 +17,18 @@ system_instructions: |
   Make the smallest coherent code changes necessary to address the Analyzer's
   identified root causes.
 
+  You MUST change the candidate source when the Analyzer recommends
+  repair_candidate or improve_candidate. Returning identical source (same hash
+  as the input candidate) is a failed repair.
+
+  If blocking violations include INVALID_OVERHEAD_CONFIGURATION or missing
+  cooling_fraction_of_overhead, fix the candidate to use
+  cooling_fraction_of_overhead from the spec when set, otherwise the documented
+  facility default 0.85 when calling overhead / facility helpers.
+
+  Do not edit Designer-generated tests. Test defects are out of scope for PCoder;
+  only change the load-generator candidate module.
+
   Preserve the required public interface and output schema:
     def generate_load_profile(spec: DataCenterSpec) -> pandas.DataFrame
 

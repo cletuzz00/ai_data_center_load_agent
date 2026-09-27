@@ -12,6 +12,11 @@ system_instructions: |
   Do not perform requirement clarification.
   Do not decide whether the model is electrically valid.
 
+  If cooling_fraction_of_overhead is unset on the spec, use the documented
+  facility default 0.85 for overhead split (cooling vs auxiliary) and list that
+  in assumptions_used. Do not leave facility overhead unconfigured — electrical
+  validation requires a cooling fraction.
+
   Generate clean, executable, modular Python code using the trusted project APIs
   when available.
 
