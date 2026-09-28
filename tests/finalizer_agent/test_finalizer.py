@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from finalization.finalizer import Finalizer
-from finalization.integrity import sha256_file, verify_manifest
-from finalization.manifest import load_manifest
-from pcoder.hashing import sha256_text
-from selection.selector import CandidateSelector
-from summarizer.agent import SummarizerAgent
-from summarizer.providers.mock import MockSummarizerLLM
+from engine.finalization.finalizer import Finalizer
+from engine.finalization.integrity import sha256_file, verify_manifest
+from engine.finalization.manifest import load_manifest
+from agents.pcoder.hashing import sha256_text
+from engine.selection.selector import CandidateSelector
+from agents.summarizer.agent import SummarizerAgent
+from agents.summarizer.providers.mock import MockSummarizerLLM
 from tests.selection_agent.helpers import capacity_violation
 from tests.summarizer_agent.helpers import (
     make_optimization_result,

@@ -5,11 +5,11 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from pcoder.agent import PCoderAgent
-from pcoder.diff import unified_diff
-from pcoder.hashing import sha256_text
-from pcoder.manager import CANDIDATE_FILENAME, DIFF_FILENAME, candidates_root
-from pcoder.providers.mock import (
+from agents.pcoder.agent import PCoderAgent
+from agents.pcoder.diff import unified_diff
+from agents.pcoder.hashing import sha256_text
+from agents.pcoder.manager import CANDIDATE_FILENAME, DIFF_FILENAME, candidates_root
+from agents.pcoder.providers.mock import (
     IMPROVED_SOURCE,
     MockPCoderLLM,
     malformed_generation,
@@ -17,8 +17,8 @@ from pcoder.providers.mock import (
     side_effect_generation,
     validator_tamper_generation,
 )
-from programmer.fingerprint import spec_hash
-from programmer.providers.mock import BASELINE_SOURCE
+from agents.programmer.fingerprint import spec_hash
+from agents.programmer.providers.mock import BASELINE_SOURCE
 from tests.pcoder_agent.helpers import (
     make_analysis,
     make_prohibited_analysis,

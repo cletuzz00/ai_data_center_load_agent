@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from programmer.models import ProgrammerResult
-from programmer.storage import write_generation_artifacts
+from agents.programmer.models import ProgrammerResult
+from agents.programmer.storage import write_generation_artifacts
 
 
 def test_failed_generation_is_not_promoted(tmp_path: Path) -> None:

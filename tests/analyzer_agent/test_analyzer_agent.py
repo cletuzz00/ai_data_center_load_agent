@@ -5,23 +5,23 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from analyzer.agent import AnalyzerAgent
-from analyzer.candidate_state import compute_candidate_state
-from analyzer.context_builder import build_analyzer_context
-from analyzer.models import (
+from agents.analyzer.agent import AnalyzerAgent
+from agents.analyzer.candidate_state import compute_candidate_state
+from agents.analyzer.context_builder import build_analyzer_context
+from agents.analyzer.models import (
     AnalyzerLLMResponse,
     ImprovementAction,
     PreservationConstraint,
     RootCause,
 )
-from analyzer.policy import filter_prohibited_actions
-from analyzer.prompt_builder import build_analyzer_prompt, prompt_hash
-from analyzer.providers.mock import (
+from agents.analyzer.policy import filter_prohibited_actions
+from agents.analyzer.prompt_builder import build_analyzer_prompt, prompt_hash
+from agents.analyzer.providers.mock import (
     MockAnalyzerLLM,
     default_no_change_response,
     default_repair_response,
 )
-from judge.models import JudgeIssue
+from agents.judge.models import JudgeIssue
 from tests.analyzer_agent.helpers import (
     BASELINE_SOURCE,
     capacity_violation,

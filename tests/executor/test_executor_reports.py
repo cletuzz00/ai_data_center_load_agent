@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from executor.reports import parse_junit_xml, parse_pytest_summary, resolve_test_counts
+from engine.executor.reports import parse_junit_xml, parse_pytest_summary, resolve_test_counts
 
 
 def test_parse_junit_testsuite(tmp_path: Path) -> None:

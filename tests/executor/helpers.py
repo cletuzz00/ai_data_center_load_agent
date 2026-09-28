@@ -5,10 +5,10 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from designer.models import DesignerResult, TestPlan
-from programmer.fingerprint import spec_hash
-from programmer.models import ProgrammerResult
-from requirements.schema import DataCenterSpec
+from agents.designer.models import DesignerResult, TestPlan
+from agents.programmer.fingerprint import spec_hash
+from agents.programmer.models import ProgrammerResult
+from agents.requirements.schema import DataCenterSpec
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 

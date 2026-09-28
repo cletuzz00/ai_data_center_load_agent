@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from optimization.models import BASELINE_CANDIDATE_ID
-from selection.eligibility import check_result_integrity, evaluate_eligibility
+from engine.optimization.models import BASELINE_CANDIDATE_ID
+from engine.selection.eligibility import check_result_integrity, evaluate_eligibility
 from tests.selection_agent.helpers import (
     invalid_electrical_eval,
     make_evaluation,

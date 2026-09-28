@@ -4,17 +4,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from analyzer.providers.mock import MockAnalyzerLLM
-from designer.providers.mock import MockDesignerLLM
-from judge.providers.mock import MockJudgeLLM
-from objectives.models import ObjectiveSpec
-from pcoder.providers.mock import MockPCoderLLM
+from agents.analyzer.providers.mock import MockAnalyzerLLM
+from agents.designer.providers.mock import MockDesignerLLM
+from agents.judge.providers.mock import MockJudgeLLM
+from engine.objectives.models import ObjectiveSpec
+from agents.pcoder.providers.mock import MockPCoderLLM
 from pipeline.end_to_end import EndToEndRunner
 from pipeline.orchestrator import Pipeline
-from programmer.providers.mock import MockProgrammerLLM
-from requirements.llm import MockRequirementsLLM
-from requirements.schema import RequirementsExtraction
-from summarizer.providers.mock import MockSummarizerLLM
+from agents.programmer.providers.mock import MockProgrammerLLM
+from agents.requirements.llm import MockRequirementsLLM
+from agents.requirements.schema import RequirementsExtraction
+from agents.summarizer.providers.mock import MockSummarizerLLM
 
 
 READY_FIELDS = {

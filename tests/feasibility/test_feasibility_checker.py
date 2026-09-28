@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from feasibility.checker import FeasibilityChecker
-from objectives.models import ObjectiveSpec
-from requirements.schema import DataCenterSpec
+from engine.feasibility.checker import FeasibilityChecker
+from engine.objectives.models import ObjectiveSpec
+from agents.requirements.schema import DataCenterSpec
 
 
 def test_feasible_system() -> None:

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from designer.paths import UnsafeDesignerPathError, safe_relative_path
+from agents.designer.paths import UnsafeDesignerPathError, safe_relative_path
 
 
 def test_e_path_traversal_rejected(tmp_path: Path) -> None:

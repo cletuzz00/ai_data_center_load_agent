@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from optimization.models import BASELINE_CANDIDATE_ID
-from selection.reporting import format_comparison_table
-from selection.selector import CandidateSelector
+from engine.optimization.models import BASELINE_CANDIDATE_ID
+from engine.selection.reporting import format_comparison_table
+from engine.selection.selector import CandidateSelector
 from tests.selection_agent.helpers import (
     invalid_electrical_eval,
     make_optimization_result,

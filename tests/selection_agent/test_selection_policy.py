@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from selection.models import POLICY_VERSION, SelectionPolicy
-from selection.policy import load_selection_policy, policy_hash
+from engine.selection.models import POLICY_VERSION, SelectionPolicy
+from engine.selection.policy import load_selection_policy, policy_hash
 
 
 def test_default_policy_from_repo_yaml() -> None:

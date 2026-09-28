@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from requirements.policy import QUESTION_PRIORITY, REQUIRED_FOR_BASELINE
-from requirements.schema import DataCenterSpec, RequirementsExtraction
+from agents.requirements.policy import QUESTION_PRIORITY, REQUIRED_FOR_BASELINE
+from agents.requirements.schema import DataCenterSpec, RequirementsExtraction
 
 
 def test_spec_fields_are_optional() -> None:

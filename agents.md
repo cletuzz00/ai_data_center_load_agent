@@ -14,8 +14,8 @@ LLMs propose and narrate. Deterministic Python executes, validates, selects, and
 
 ## Current status
 
-- **M1** — deterministic electrical load simulator (`electrical/`)
-- **M2** — deterministic ElectricalValidator (`validation/`)
+- **M1** — deterministic electrical load simulator (`engine/electrical/`)
+- **M2** — deterministic ElectricalValidator (`engine/validation/`)
 - **M3** — OptimizationOrchestrator + CandidateSelector
 - **Summarizer + Finalizer** — narrative + authoritative `final/` package
 - **Objective / Feasibility / Simple output** — `ObjectiveSpec`, `FeasibilityChecker`, primary total/IT/cooling/auxiliary CSV
@@ -32,11 +32,22 @@ LLMs propose and narrate. Deterministic Python executes, validates, selects, and
 ## Package layout (high level)
 
 ```
-electrical/   validation/   requirements/   programmer/   designer/
-executor/     judge/        analyzer/       pcoder/
-optimization/ selection/    summarizer/     finalization/
-objectives/   feasibility/  candidates/     experiments/
-pipeline/     config/       llm/            tests/        main.py
+agents/          # LLM roles
+  requirements/  programmer/  designer/
+  judge/         analyzer/    pcoder/
+  summarizer/
+
+engine/          # deterministic (no LLM authority)
+  electrical/    validation/  executor/
+  feasibility/   objectives/  selection/
+  finalization/  optimization/
+
+shared/          # cross-cutting helpers
+  llm/  candidates/  experiments/  paths.py
+
+pipeline/        # end-to-end runner + CLI
+config/  tests/  runs/  outputs/
+main.py          # M1 deterministic simulator only
 ```
 
 See [README.md](README.md) for architecture and primary output contract.

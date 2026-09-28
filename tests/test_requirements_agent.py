@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from requirements.communicator import MockCommunicatorLLM
-from requirements.llm import MockRequirementsLLM, parse_extraction_payload
-from requirements.requirements_agent import RequirementsAgent
-from requirements.schema import CommunicatorReview, RequirementsExtraction
-from requirements.storage import load_state, read_history
-from requirements.validator import evaluate_readiness
+from agents.requirements.communicator import MockCommunicatorLLM
+from agents.requirements.llm import MockRequirementsLLM, parse_extraction_payload
+from agents.requirements.requirements_agent import RequirementsAgent
+from agents.requirements.schema import CommunicatorReview, RequirementsExtraction
+from agents.requirements.storage import load_state, read_history
+from agents.requirements.validator import evaluate_readiness
 
 INCOMPLETE_100MW = "Generate an electrical load profile for a 100 MW AI data center."
 SERVERS_AND_GPUS = "Use 10,000 servers and 8 GPUs per server."
@@ -121,8 +121,8 @@ def test_llm_cannot_bypass_readiness_gate() -> None:
         '{"extracted_fields": {"site_capacity_mw": 100}, "ready": true}'
     )
     assert extraction.extracted_fields == {"site_capacity_mw": 100}
-    from requirements.schema import DataCenterSpec, RequirementsState
-    from requirements.storage import utc_now
+    from agents.requirements.schema import DataCenterSpec, RequirementsState
+    from agents.requirements.storage import utc_now
 
     now = utc_now()
     state = RequirementsState(

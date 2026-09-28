@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from executor.config import ExecutorConfig
-from executor.executor import CodeExecutor
+from engine.executor.config import ExecutorConfig
+from engine.executor.executor import CodeExecutor
 from tests.executor.helpers import (
     fixture_source,
     install_designer_tests,

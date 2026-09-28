@@ -9,25 +9,25 @@ from __future__ import annotations
 from pathlib import Path
 from uuid import uuid4
 
-from analyzer.agent import AnalyzerAgent
-from analyzer.provider import AnalyzerLLM
-from designer.agent import DesignerAgent
-from designer.provider import DesignerLLM
-from executor.executor import CodeExecutor
-from judge.agent import JudgeAgent
-from judge.provider import JudgeLLM
-from llm.factory import build_designer_llm, build_programmer_llm
-from pcoder.agent import PCoderAgent
-from pcoder.provider import PCoderLLM
-from feasibility.checker import FeasibilityChecker
+from agents.analyzer.agent import AnalyzerAgent
+from agents.analyzer.provider import AnalyzerLLM
+from agents.designer.agent import DesignerAgent
+from agents.designer.provider import DesignerLLM
+from engine.executor.executor import CodeExecutor
+from agents.judge.agent import JudgeAgent
+from agents.judge.provider import JudgeLLM
+from shared.llm.factory import build_designer_llm, build_programmer_llm
+from agents.pcoder.agent import PCoderAgent
+from agents.pcoder.provider import PCoderLLM
+from engine.feasibility.checker import FeasibilityChecker
 from pipeline.models import PipelineResult, PipelineStatus
-from programmer.agent import ProgrammerAgent
-from programmer.provider import ProgrammerLLM
-from requirements.communicator import CommunicatorLLM
-from requirements.llm import RequirementsLLM
-from requirements.requirements_agent import RequirementsAgent
-from requirements.schema import RequirementsAgentResult
-from validation.validator import ElectricalValidator
+from agents.programmer.agent import ProgrammerAgent
+from agents.programmer.provider import ProgrammerLLM
+from agents.requirements.communicator import CommunicatorLLM
+from agents.requirements.llm import RequirementsLLM
+from agents.requirements.requirements_agent import RequirementsAgent
+from agents.requirements.schema import RequirementsAgentResult
+from engine.validation.validator import ElectricalValidator
 
 
 class Pipeline:

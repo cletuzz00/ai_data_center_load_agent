@@ -8,9 +8,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from electrical.load_generator import generate_load_profile
-from electrical.schema import DatacenterConfig, load_datacenter_config
-from validation.m1_validator import validate_load_profile
+from engine.electrical.load_generator import generate_load_profile
+from engine.electrical.schema import DatacenterConfig, load_datacenter_config
+from engine.validation.m1_validator import validate_load_profile
 
 
 @pytest.fixture

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from electrical.gpu import gpu_power_w
+from engine.electrical.gpu import gpu_power_w
 
 
 def test_idle_at_zero_utilization() -> None:

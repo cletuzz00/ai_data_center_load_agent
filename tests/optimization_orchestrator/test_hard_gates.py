@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from optimization.hard_gates import (
+from engine.optimization.hard_gates import (
     build_objective_snapshot,
     evaluation_status,
     hard_gate_passed,

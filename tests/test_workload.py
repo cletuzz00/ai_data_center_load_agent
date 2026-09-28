@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from electrical.schema import TimeConfig, WorkloadConfig
-from electrical.workload import generate_timestamps, generate_utilization, n_steps
+from engine.electrical.schema import TimeConfig, WorkloadConfig
+from engine.electrical.workload import generate_timestamps, generate_utilization, n_steps
 
 
 def test_constant_utilization_is_exact() -> None:

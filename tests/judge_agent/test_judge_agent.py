@@ -7,23 +7,23 @@ from pathlib import Path
 
 import pytest
 
-from judge.agent import JudgeAgent
-from judge.context_builder import build_judge_context, truncate_text
-from judge.hard_gates import (
+from agents.judge.agent import JudgeAgent
+from agents.judge.context_builder import build_judge_context, truncate_text
+from agents.judge.hard_gates import (
     build_hard_gate_summary,
     clamp_confidence,
     finalize_verdict,
     is_hard_failure,
 )
-from judge.models import (
+from agents.judge.models import (
     JudgeIssue,
     JudgeRecommendation,
     RequirementCoverageAssessment,
     RequirementCoverageItem,
     TestAssessment,
 )
-from judge.prompt_builder import build_judge_prompt, prompt_hash
-from judge.providers.mock import MockJudgeLLM, default_successful_response
+from agents.judge.prompt_builder import build_judge_prompt, prompt_hash
+from agents.judge.providers.mock import MockJudgeLLM, default_successful_response
 from tests.judge_agent.helpers import (
     BASELINE_SOURCE,
     capacity_violation,

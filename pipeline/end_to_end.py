@@ -9,33 +9,33 @@ from __future__ import annotations
 from pathlib import Path
 from uuid import uuid4
 
-from analyzer.agent import AnalyzerAgent
-from analyzer.provider import AnalyzerLLM
-from designer.agent import DesignerAgent
-from designer.provider import DesignerLLM
-from executor.executor import CodeExecutor
-from feasibility.checker import FeasibilityChecker
-from finalization.finalizer import Finalizer
-from judge.agent import JudgeAgent
-from judge.provider import JudgeLLM
-from llm.factory import build_designer_llm, build_programmer_llm
-from objectives.models import ObjectiveSpec
-from optimization.config import load_optimization_config
-from optimization.models import OptimizationConfig
-from optimization.orchestrator import OptimizationOrchestrator
-from pcoder.agent import PCoderAgent
-from pcoder.provider import PCoderLLM
+from agents.analyzer.agent import AnalyzerAgent
+from agents.analyzer.provider import AnalyzerLLM
+from agents.designer.agent import DesignerAgent
+from agents.designer.provider import DesignerLLM
+from engine.executor.executor import CodeExecutor
+from engine.feasibility.checker import FeasibilityChecker
+from engine.finalization.finalizer import Finalizer
+from agents.judge.agent import JudgeAgent
+from agents.judge.provider import JudgeLLM
+from shared.llm.factory import build_designer_llm, build_programmer_llm
+from engine.objectives.models import ObjectiveSpec
+from engine.optimization.config import load_optimization_config
+from engine.optimization.models import OptimizationConfig
+from engine.optimization.orchestrator import OptimizationOrchestrator
+from agents.pcoder.agent import PCoderAgent
+from agents.pcoder.provider import PCoderLLM
 from pipeline.models import EndToEndResult, EndToEndStatus
-from programmer.agent import ProgrammerAgent
-from programmer.provider import ProgrammerLLM
-from requirements.communicator import CommunicatorLLM
-from requirements.llm import RequirementsLLM
-from requirements.requirements_agent import RequirementsAgent
-from requirements.schema import RequirementsAgentResult
-from selection.selector import CandidateSelector
-from summarizer.agent import SummarizerAgent
-from summarizer.provider import SummarizerLLM
-from validation.validator import ElectricalValidator
+from agents.programmer.agent import ProgrammerAgent
+from agents.programmer.provider import ProgrammerLLM
+from agents.requirements.communicator import CommunicatorLLM
+from agents.requirements.llm import RequirementsLLM
+from agents.requirements.requirements_agent import RequirementsAgent
+from agents.requirements.schema import RequirementsAgentResult
+from engine.selection.selector import CandidateSelector
+from agents.summarizer.agent import SummarizerAgent
+from agents.summarizer.provider import SummarizerLLM
+from engine.validation.validator import ElectricalValidator
 
 
 class EndToEndRunner:

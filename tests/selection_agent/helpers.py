@@ -2,25 +2,25 @@
 
 from __future__ import annotations
 
-from optimization.hard_gates import hard_gate_passed
-from optimization.models import (
+from engine.optimization.hard_gates import hard_gate_passed
+from engine.optimization.models import (
     BASELINE_CANDIDATE_ID,
     CandidateEvaluation,
     ObjectiveSnapshot,
     OptimizationConfig,
     OptimizationResult,
 )
-from pcoder.hashing import sha256_text
-from programmer.fingerprint import spec_hash
-from requirements.schema import DataCenterSpec
-from requirements.storage import utc_now
-from selection.models import SelectionPolicy
-from validation.models import (
+from agents.pcoder.hashing import sha256_text
+from agents.programmer.fingerprint import spec_hash
+from agents.requirements.schema import DataCenterSpec
+from agents.requirements.storage import utc_now
+from engine.selection.models import SelectionPolicy
+from engine.validation.models import (
     ElectricalMetrics,
     ElectricalValidationResult,
     ValidationViolation,
 )
-from executor.models import ExecutionResult
+from engine.executor.models import ExecutionResult
 
 RUN_ID = "sel-run"
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from electrical.server import server_input_power_w, server_internal_power_w
+from engine.electrical.server import server_input_power_w, server_internal_power_w
 
 
 def test_internal_power_sum_identity() -> None:

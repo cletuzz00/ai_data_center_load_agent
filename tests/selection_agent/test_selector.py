@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from optimization.models import BASELINE_CANDIDATE_ID
-from pcoder.hashing import sha256_text
-from selection.policy import policy_hash
-from selection.selector import CandidateSelector
-from selection.storage import load_selection_result
+from engine.optimization.models import BASELINE_CANDIDATE_ID
+from agents.pcoder.hashing import sha256_text
+from engine.selection.policy import policy_hash
+from engine.selection.selector import CandidateSelector
+from engine.selection.storage import load_selection_result
 from tests.selection_agent.helpers import (
     capacity_violation,
     invalid_electrical_eval,
@@ -294,7 +294,7 @@ def test_m_repeated_run_identical(tmp_path: Path) -> None:
 
 # --- TEST N — no LLM dependency ---
 def test_n_no_llm_dependency(tmp_path: Path) -> None:
-    import selection.selector as selector_mod
+    import engine.selection.selector as selector_mod
 
     source = Path(selector_mod.__file__).read_text(encoding="utf-8")
     assert "build_judge_llm" not in source

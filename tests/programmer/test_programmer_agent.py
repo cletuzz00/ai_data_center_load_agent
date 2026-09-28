@@ -7,16 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from programmer.agent import ProgrammerAgent
-from programmer.fingerprint import spec_hash
-from programmer.models import ProgrammerGeneration, ProgrammerNotReadyError
-from programmer.providers.mock import MockProgrammerLLM
-from requirements.schema import (
+from agents.programmer.agent import ProgrammerAgent
+from agents.programmer.fingerprint import spec_hash
+from agents.programmer.models import ProgrammerGeneration, ProgrammerNotReadyError
+from agents.programmer.providers.mock import MockProgrammerLLM
+from agents.requirements.schema import (
     DataCenterSpec,
     RequirementsAgentResult,
     RequirementsState,
 )
-from requirements.storage import utc_now
+from agents.requirements.storage import utc_now
 
 
 def ready_spec(**overrides: object) -> DataCenterSpec:
@@ -123,9 +123,9 @@ def test_e_invalid_syntax_not_promoted(tmp_path: Path) -> None:
 def test_h_trusted_core_not_overwritten(tmp_path: Path) -> None:
     repo = Path(__file__).resolve().parents[2]
     watched = [
-        repo / "electrical" / "gpu.py",
-        repo / "requirements" / "schema.py",
-        repo / "validation" / "validator.py",
+        repo / "engine" / "electrical" / "gpu.py",
+        repo / "agents" / "requirements" / "schema.py",
+        repo / "engine" / "validation" / "validator.py",
     ]
     before = {path: path.read_bytes() for path in watched}
     agent = ProgrammerAgent(

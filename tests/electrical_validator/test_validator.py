@@ -9,10 +9,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from programmer.fingerprint import spec_hash
-from requirements.schema import DataCenterSpec
-from validation.reporting import render_validation_report
-from validation.validator import ElectricalValidator
+from agents.programmer.fingerprint import spec_hash
+from agents.requirements.schema import DataCenterSpec
+from engine.validation.reporting import render_validation_report
+from engine.validation.validator import ElectricalValidator
 
 # Local helpers (avoid importing conftest as a module)
 from tests.electrical_validator.helpers import build_consistent_profile, make_execution_result
@@ -260,7 +260,7 @@ def test_report_rendered(tmp_path: Path, full_spec: DataCenterSpec) -> None:
 
 
 def test_no_llm_import_dependency() -> None:
-    import validation.validator as mod
+    import engine.validation.validator as mod
 
     assert "llm" not in getattr(mod, "__file__", "").split("/")
     # Module must not import llm package at top level

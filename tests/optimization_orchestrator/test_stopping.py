@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from optimization.models import CandidateEvaluation
-from optimization.stopping import (
+from engine.optimization.models import CandidateEvaluation
+from engine.optimization.stopping import (
     final_status,
     stop_after_failure,
     stop_before_iteration,
     stop_on_repeat,
 )
-from requirements.storage import utc_now
+from agents.requirements.storage import utc_now
 from tests.optimization_orchestrator.helpers import config, make_spec
 from tests.pcoder_agent.helpers import make_analysis
 

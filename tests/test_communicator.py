@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from requirements.communicator import MockCommunicatorLLM, parse_communicator_payload
-from requirements.schema import CommunicatorReview
+from agents.requirements.communicator import MockCommunicatorLLM, parse_communicator_payload
+from agents.requirements.schema import CommunicatorReview
 
 
 def test_parse_plain_no_questions() -> None:

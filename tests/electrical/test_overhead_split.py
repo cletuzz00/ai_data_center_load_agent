@@ -8,12 +8,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from electrical.facility import overhead_breakdown_w, total_power_w
-from programmer.contracts import PRIMARY_COLUMNS, REQUIRED_COLUMNS
-from requirements.facility_defaults import default_cooling_fraction_of_overhead
-from requirements.schema import DataCenterSpec
+from engine.electrical.facility import overhead_breakdown_w, total_power_w
+from agents.programmer.contracts import PRIMARY_COLUMNS, REQUIRED_COLUMNS
+from agents.requirements.facility_defaults import default_cooling_fraction_of_overhead
+from agents.requirements.schema import DataCenterSpec
 from tests.electrical_validator.helpers import build_consistent_profile, make_execution_result
-from validation.validator import ElectricalValidator
+from engine.validation.validator import ElectricalValidator
 
 
 def test_overhead_breakdown_reconciles_with_pue() -> None:
@@ -44,7 +44,7 @@ def test_cooling_fraction_default_from_yaml() -> None:
 
 
 def test_validator_assumes_default_when_cooling_fraction_unset(tmp_path: Path) -> None:
-    from validation.checks._helpers import resolve_cooling_fraction
+    from engine.validation.checks._helpers import resolve_cooling_fraction
 
     spec = DataCenterSpec(
         site_capacity_mw=100.0,

@@ -19,12 +19,22 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["electrical", "validation", "requirements", "programmer", "designer", "executor", "llm", "pipeline"]
+include = [
+    "agents*",
+    "engine*",
+    "shared*",
+    "pipeline*",
+]
 
 [tool.setuptools.package-data]
-requirements = ["prompts.yaml"]
-programmer = ["prompts.yaml"]
-designer = ["prompts.yaml"]
+"agents.requirements" = ["prompts.yaml"]
+"agents.programmer" = ["prompts.yaml"]
+"agents.designer" = ["prompts.yaml"]
+"agents.judge" = ["prompts.yaml"]
+"agents.analyzer" = ["prompts.yaml"]
+"agents.pcoder" = ["prompts.yaml"]
+"agents.summarizer" = ["prompts.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]

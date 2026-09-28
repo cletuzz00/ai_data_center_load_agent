@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from requirements.schema import DataCenterSpec, RequirementsState
-from requirements.storage import utc_now
-from requirements.validator import evaluate_readiness
+from agents.requirements.schema import DataCenterSpec, RequirementsState
+from agents.requirements.storage import utc_now
+from agents.requirements.validator import evaluate_readiness
 
 
 def _state(**spec_fields: object) -> RequirementsState:

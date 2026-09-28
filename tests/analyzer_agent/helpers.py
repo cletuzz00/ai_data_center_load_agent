@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from judge.hard_gates import build_hard_gate_summary
-from judge.models import (
+from agents.judge.hard_gates import build_hard_gate_summary
+from agents.judge.models import (
     ElectricalInterpretation,
     JudgeAssessment,
     JudgeIssue,
     RequirementCoverageAssessment,
 )
-from programmer.fingerprint import spec_hash
-from requirements.storage import utc_now
+from agents.programmer.fingerprint import spec_hash
+from agents.requirements.storage import utc_now
 from tests.judge_agent.helpers import (
     BASELINE_SOURCE,
     capacity_violation,
@@ -21,7 +21,7 @@ from tests.judge_agent.helpers import (
     make_spec,
     write_baseline_artifact,
 )
-from validation.models import ElectricalValidationResult, ValidationViolation
+from engine.validation.models import ElectricalValidationResult, ValidationViolation
 
 __all__ = [
     "BASELINE_SOURCE",

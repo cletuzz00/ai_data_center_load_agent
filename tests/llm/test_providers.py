@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from designer.providers.qwen import QwenDesignerLLM
-from programmer.providers.qwen import QwenProgrammerLLM
-from requirements.providers.openai_compat import OpenAICompatRequirementsLLM
+from agents.designer.providers.qwen import QwenDesignerLLM
+from agents.programmer.providers.qwen import QwenProgrammerLLM
+from agents.requirements.providers.openai_compat import OpenAICompatRequirementsLLM
 
 
 class _FakeClient:

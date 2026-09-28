@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-from analyzer.models import (
+from agents.analyzer.models import (
     AnalysisResult,
     EvidenceSummary,
     ImprovementAction,
     PreservationConstraint,
     RootCause,
 )
-from analyzer.providers.mock import default_repair_response
-from programmer.fingerprint import spec_hash
-from programmer.providers.mock import BASELINE_SOURCE
-from requirements.schema import DataCenterSpec
-from requirements.storage import utc_now
+from agents.analyzer.providers.mock import default_repair_response
+from agents.programmer.fingerprint import spec_hash
+from agents.programmer.providers.mock import BASELINE_SOURCE
+from agents.requirements.schema import DataCenterSpec
+from agents.requirements.storage import utc_now
 from tests.judge_agent.helpers import make_spec
 
 __all__ = [

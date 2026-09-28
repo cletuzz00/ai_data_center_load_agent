@@ -5,8 +5,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from optimization.history import OptimizationHistory, load_optimization_result
-from programmer.providers.mock import BASELINE_SOURCE
+from engine.optimization.history import OptimizationHistory, load_optimization_result
+from agents.programmer.providers.mock import BASELINE_SOURCE
 from tests.optimization_orchestrator.helpers import (
     ScriptedValidator,
     SequencePCoderLLM,
@@ -44,7 +44,7 @@ def test_full_optimization_flow(tmp_path: Path) -> None:
                 candidate_one_path.read_bytes()
             ).hexdigest()
 
-    from judge.providers.mock import MockJudgeLLM, default_successful_response
+    from agents.judge.providers.mock import MockJudgeLLM, default_successful_response
 
     judge_llm = MockJudgeLLM(
         canned=[

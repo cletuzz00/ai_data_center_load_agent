@@ -5,9 +5,9 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from electrical.load_generator import generate_load_profile, write_load_profile_csv
-from electrical.schema import load_datacenter_config
-from validation.m1_validator import validate_load_profile
+from engine.electrical.load_generator import generate_load_profile, write_load_profile_csv
+from engine.electrical.schema import load_datacenter_config
+from engine.validation.m1_validator import validate_load_profile
 
 DEFAULT_CONFIG_PATH = Path("config/datacenter.yaml")
 DEFAULT_OUTPUT_PATH = Path("outputs/load_profile.csv")

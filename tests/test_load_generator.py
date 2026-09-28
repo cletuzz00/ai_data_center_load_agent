@@ -7,13 +7,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from electrical.load_generator import (
+from engine.electrical.load_generator import (
     LOAD_PROFILE_COLUMNS,
     generate_load_profile,
     write_load_profile_csv,
 )
-from electrical.schema import DatacenterConfig
-from electrical.workload import n_steps
+from engine.electrical.schema import DatacenterConfig
+from engine.electrical.workload import n_steps
 
 
 def test_profile_columns_and_row_count(datacenter_config: DatacenterConfig) -> None:

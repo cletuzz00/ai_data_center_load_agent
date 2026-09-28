@@ -7,10 +7,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from executor.models import ExecutionResult
-from programmer.fingerprint import spec_hash
-from requirements.schema import DataCenterSpec
-from requirements.storage import utc_now
+from engine.executor.models import ExecutionResult
+from agents.programmer.fingerprint import spec_hash
+from agents.requirements.schema import DataCenterSpec
+from agents.requirements.storage import utc_now
 
 WATTS_PER_MW = 1_000_000.0
 

@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from analyzer.providers.mock import MockAnalyzerLLM
-from judge.providers.mock import MockJudgeLLM, default_successful_response
-from optimization.history import load_optimization_result
-from optimization.models import BASELINE_CANDIDATE_ID
-from pcoder.hashing import sha256_text
-from programmer.providers.mock import BASELINE_SOURCE
+from agents.analyzer.providers.mock import MockAnalyzerLLM
+from agents.judge.providers.mock import MockJudgeLLM, default_successful_response
+from engine.optimization.history import load_optimization_result
+from engine.optimization.models import BASELINE_CANDIDATE_ID
+from agents.pcoder.hashing import sha256_text
+from agents.programmer.providers.mock import BASELINE_SOURCE
 from tests.optimization_orchestrator.helpers import (
     ExecutionScript,
     ScriptedExecutor,

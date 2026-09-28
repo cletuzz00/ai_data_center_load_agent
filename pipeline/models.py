@@ -6,19 +6,19 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from analyzer.models import AnalysisResult
-from designer.models import DesignerResult
-from executor.models import ExecutionResult
-from finalization.models import FinalizationResult
-from judge.models import JudgeAssessment
-from objectives.models import ObjectiveSpec
-from optimization.models import OptimizationResult
-from pcoder.models import PCoderResult
-from programmer.models import ProgrammerResult
-from requirements.schema import DataCenterSpec, RequirementsAgentResult
-from selection.models import SelectionResult
-from summarizer.models import SummaryResult
-from validation.models import ElectricalValidationResult
+from agents.analyzer.models import AnalysisResult
+from agents.designer.models import DesignerResult
+from engine.executor.models import ExecutionResult
+from engine.finalization.models import FinalizationResult
+from agents.judge.models import JudgeAssessment
+from engine.objectives.models import ObjectiveSpec
+from engine.optimization.models import OptimizationResult
+from agents.pcoder.models import PCoderResult
+from agents.programmer.models import ProgrammerResult
+from agents.requirements.schema import DataCenterSpec, RequirementsAgentResult
+from engine.selection.models import SelectionResult
+from agents.summarizer.models import SummaryResult
+from engine.validation.models import ElectricalValidationResult
 
 PipelineStatus = Literal[
     "needs_clarification",

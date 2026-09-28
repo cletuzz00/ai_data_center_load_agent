@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from designer.models import DesignerResult, GeneratedTestFile, TestPlan
-from designer.storage import write_design_artifacts
+from agents.designer.models import DesignerResult, GeneratedTestFile, TestPlan
+from agents.designer.storage import write_design_artifacts
 
 
 def test_failed_design_is_not_promoted(tmp_path: Path) -> None:

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from designer.models import DesignerGeneration
-from designer.normalize import normalize_designer_payload
-from designer.providers.qwen import QwenDesignerLLM
+from agents.designer.models import DesignerGeneration
+from agents.designer.normalize import normalize_designer_payload
+from agents.designer.providers.qwen import QwenDesignerLLM
 
 
 def test_normalize_category_string_map() -> None:

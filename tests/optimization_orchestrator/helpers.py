@@ -6,19 +6,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from analyzer.providers.mock import MockAnalyzerLLM
-from designer.models import DesignerResult, TestPlan
-from executor.models import ExecutionResult
-from judge.providers.mock import MockJudgeLLM
-from optimization.models import OptimizationConfig
-from optimization.orchestrator import OptimizationOrchestrator
-from pcoder.models import PCoderGeneration
-from programmer.fingerprint import spec_hash
-from programmer.models import ProgrammerResult
-from programmer.providers.mock import BASELINE_SOURCE
-from requirements.schema import DataCenterSpec
-from requirements.storage import utc_now
-from validation.models import (
+from agents.analyzer.providers.mock import MockAnalyzerLLM
+from agents.designer.models import DesignerResult, TestPlan
+from engine.executor.models import ExecutionResult
+from agents.judge.providers.mock import MockJudgeLLM
+from engine.optimization.models import OptimizationConfig
+from engine.optimization.orchestrator import OptimizationOrchestrator
+from agents.pcoder.models import PCoderGeneration
+from agents.programmer.fingerprint import spec_hash
+from agents.programmer.models import ProgrammerResult
+from agents.programmer.providers.mock import BASELINE_SOURCE
+from agents.requirements.schema import DataCenterSpec
+from agents.requirements.storage import utc_now
+from engine.validation.models import (
     ElectricalMetrics,
     ElectricalValidationResult,
     ValidationViolation,

@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from designer.agent import DesignerAgent
-from designer.models import DesignerGeneration, GeneratedTestFile
-from designer.providers.mock import MockDesignerLLM, default_test_plan
-from programmer.fingerprint import spec_hash
-from programmer.models import ProgrammerResult
-from requirements.schema import DataCenterSpec
+from agents.designer.agent import DesignerAgent
+from agents.designer.models import DesignerGeneration, GeneratedTestFile
+from agents.designer.providers.mock import MockDesignerLLM, default_test_plan
+from agents.programmer.fingerprint import spec_hash
+from agents.programmer.models import ProgrammerResult
+from agents.requirements.schema import DataCenterSpec
 
 
 def ready_spec(**overrides: object) -> DataCenterSpec:

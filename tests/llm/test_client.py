@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from llm.client import OpenAICompatClient
-from llm.parse import parse_json_object
+from shared.llm.client import OpenAICompatClient
+from shared.llm.parse import parse_json_object
 
 
 class _FakeResponse:
@@ -43,7 +43,7 @@ class _FakeHttpx:
 
 
 def test_complete_parses_chat_content(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("llm.client._import_httpx", lambda: _FakeHttpx)
+    monkeypatch.setattr("shared.llm.client._import_httpx", lambda: _FakeHttpx)
     client = OpenAICompatClient(
         model="qwen-test",
         base_url="http://127.0.0.1:11434/v1",
@@ -61,7 +61,7 @@ def test_complete_parses_chat_content(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_complete_sends_bearer_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("llm.client._import_httpx", lambda: _FakeHttpx)
+    monkeypatch.setattr("shared.llm.client._import_httpx", lambda: _FakeHttpx)
     monkeypatch.setenv("QWEN_API_KEY", "secret-test-key")
     client = OpenAICompatClient(model="qwen-test", base_url="http://example.local/v1")
     client.complete("hello")
@@ -76,7 +76,7 @@ def test_complete_rejects_empty_content(monkeypatch: pytest.MonkeyPatch) -> None
             def post(self, url: str, json: dict | None = None, headers: dict | None = None):
                 return _FakeResponse({"choices": [{"message": {"content": "   "}}]})
 
-    monkeypatch.setattr("llm.client._import_httpx", lambda: EmptyHttpx)
+    monkeypatch.setattr("shared.llm.client._import_httpx", lambda: EmptyHttpx)
     client = OpenAICompatClient(model="qwen-test", base_url="http://127.0.0.1:11434/v1")
     with pytest.raises(ValueError, match="empty"):
         client.complete("hello")
@@ -88,7 +88,7 @@ def test_complete_rejects_missing_choices(monkeypatch: pytest.MonkeyPatch) -> No
             def post(self, url: str, json: dict | None = None, headers: dict | None = None):
                 return _FakeResponse({"choices": []})
 
-    monkeypatch.setattr("llm.client._import_httpx", lambda: BadHttpx)
+    monkeypatch.setattr("shared.llm.client._import_httpx", lambda: BadHttpx)
     client = OpenAICompatClient(model="qwen-test", base_url="http://127.0.0.1:11434/v1")
     with pytest.raises(ValueError, match="choices"):
         client.complete("hello")

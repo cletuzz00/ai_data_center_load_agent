@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from llm.parse import parse_json_object, parse_model
-from requirements.llm import parse_extraction_payload
-from requirements.schema import RequirementsExtraction
+from shared.llm.parse import parse_json_object, parse_model
+from agents.requirements.llm import parse_extraction_payload
+from agents.requirements.schema import RequirementsExtraction
 
 
 def test_parse_fenced_json() -> None:

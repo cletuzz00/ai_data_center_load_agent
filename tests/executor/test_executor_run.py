@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from executor.config import ExecutorConfig
-from executor.executor import CodeExecutor
+from engine.executor.config import ExecutorConfig
+from engine.executor.executor import CodeExecutor
 from tests.executor.helpers import (
     fixture_source,
     install_designer_tests,
@@ -117,7 +117,7 @@ def test_h_subprocess_uses_argv_and_no_shell(tmp_path: Path, monkeypatch) -> Non
         captured.append({"argv": argv, "shell": kwargs.get("shell", False)})
         return real_run(argv, *args, **kwargs)
 
-    monkeypatch.setattr("executor.runner.subprocess.run", wrapped)
+    monkeypatch.setattr("engine.executor.runner.subprocess.run", wrapped)
     spec, programmer, designer, _, _ = _ready_artifacts(tmp_path, "case-h")
     executor = _executor(tmp_path, "case-h")
     result = executor.execute(spec, programmer, designer)

@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from electrical.schema import DatacenterConfig
+from engine.electrical.schema import DatacenterConfig
 
 
 @pytest.fixture

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pcoder.agent import PCoderAgent
-from pcoder.hashing import sha256_text
-from pcoder.providers.mock import MockPCoderLLM
-from programmer.providers.mock import BASELINE_SOURCE
+from agents.pcoder.agent import PCoderAgent
+from agents.pcoder.hashing import sha256_text
+from agents.pcoder.providers.mock import MockPCoderLLM
+from agents.programmer.providers.mock import BASELINE_SOURCE
 from tests.optimization_orchestrator.helpers import (
     ScriptedValidator,
     SequencePCoderLLM,

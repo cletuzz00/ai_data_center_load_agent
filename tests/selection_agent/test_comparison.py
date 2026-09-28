@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from selection.comparison import (
+from engine.selection.comparison import (
     build_comparison_record,
     build_sort_key,
     pick_diagnostic_candidate,
     select_best,
 )
-from selection.eligibility import evaluate_eligibility
+from engine.selection.eligibility import evaluate_eligibility
 from tests.selection_agent.helpers import (
     make_optimization_result,
     make_spec,

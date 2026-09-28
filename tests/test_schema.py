@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from electrical.schema import DatacenterConfig, load_datacenter_config
+from engine.electrical.schema import DatacenterConfig, load_datacenter_config
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_YAML = REPO_ROOT / "config" / "datacenter.yaml"

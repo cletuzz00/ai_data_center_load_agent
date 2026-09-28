@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from designer.contracts import PROMPT_VERSION
-from designer.prompt_builder import build_designer_prompt
-from programmer.fingerprint import spec_hash
-from programmer.models import ProgrammerResult
-from requirements.schema import DataCenterSpec
+from agents.designer.contracts import PROMPT_VERSION
+from agents.designer.prompt_builder import build_designer_prompt
+from agents.programmer.fingerprint import spec_hash
+from agents.programmer.models import ProgrammerResult
+from agents.requirements.schema import DataCenterSpec
 
 
 def _spec() -> DataCenterSpec:

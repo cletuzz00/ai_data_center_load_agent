@@ -4,15 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from analyzer.providers.mock import MockAnalyzerLLM
-from designer.providers.mock import MockDesignerLLM
-from judge.providers.mock import MockJudgeLLM
-from pcoder.providers.mock import MockPCoderLLM
+from agents.analyzer.providers.mock import MockAnalyzerLLM
+from agents.designer.providers.mock import MockDesignerLLM
+from agents.judge.providers.mock import MockJudgeLLM
+from agents.pcoder.providers.mock import MockPCoderLLM
 from pipeline.orchestrator import Pipeline
-from programmer.models import ProgrammerGeneration
-from programmer.providers.mock import MockProgrammerLLM, default_generation
-from requirements.llm import MockRequirementsLLM
-from requirements.schema import RequirementsExtraction
+from agents.programmer.models import ProgrammerGeneration
+from agents.programmer.providers.mock import MockProgrammerLLM, default_generation
+from agents.requirements.llm import MockRequirementsLLM
+from agents.requirements.schema import RequirementsExtraction
 
 
 READY_FIELDS = {

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from programmer.contracts import API_DESCRIPTION, PROMPT_VERSION
-from programmer.fingerprint import spec_hash
-from programmer.prompt_builder import build_programmer_prompt
-from requirements.schema import DataCenterSpec
+from agents.programmer.contracts import API_DESCRIPTION, PROMPT_VERSION
+from agents.programmer.fingerprint import spec_hash
+from agents.programmer.prompt_builder import build_programmer_prompt
+from agents.requirements.schema import DataCenterSpec
 
 
 def _spec(**overrides: object) -> DataCenterSpec:

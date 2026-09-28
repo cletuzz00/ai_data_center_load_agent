@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from programmer.contracts import (
+from agents.programmer.contracts import (
     DETAILED_COLUMNS,
     PRIMARY_COLUMNS,
     REQUIRED_COLUMNS,
@@ -17,4 +17,4 @@ def test_required_entrypoint_and_columns() -> None:
     assert "total_power_mw" in REQUIRED_COLUMNS
     assert "cooling_power_mw" in REQUIRED_COLUMNS
     assert "reactive_power_mvar" in DETAILED_COLUMNS
-    assert "electrical.facility.overhead_breakdown_w" in TRUSTED_APIS
+    assert "engine.electrical.facility.overhead_breakdown_w" in TRUSTED_APIS

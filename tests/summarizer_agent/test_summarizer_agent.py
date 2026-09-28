@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from summarizer.agent import SummarizerAgent
-from summarizer.context_builder import build_summary_context
-from summarizer.prompt_builder import build_summarizer_prompt
-from summarizer.providers.mock import MockSummarizerLLM
+from agents.summarizer.agent import SummarizerAgent
+from agents.summarizer.context_builder import build_summary_context
+from agents.summarizer.prompt_builder import build_summarizer_prompt
+from agents.summarizer.providers.mock import MockSummarizerLLM
 from tests.selection_agent.helpers import capacity_violation, warning_violation
 from tests.summarizer_agent.helpers import (
     make_optimization_result,

@@ -7,11 +7,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from finalization.finalizer import Finalizer
-from objectives.models import ObjectiveSpec
-from selection.selector import CandidateSelector
-from summarizer.agent import SummarizerAgent
-from summarizer.providers.mock import MockSummarizerLLM
+from engine.finalization.finalizer import Finalizer
+from engine.objectives.models import ObjectiveSpec
+from engine.selection.selector import CandidateSelector
+from agents.summarizer.agent import SummarizerAgent
+from agents.summarizer.providers.mock import MockSummarizerLLM
 from tests.summarizer_agent.helpers import (
     make_optimization_result,
     make_spec,

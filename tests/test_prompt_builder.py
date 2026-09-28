@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from requirements.llm import parse_extraction_payload
-from requirements.prompt_builder import build_communicator_prompt, build_requirements_prompt
-from requirements.schema import DataCenterSpec, RequirementsState
-from requirements.storage import utc_now
-from requirements.validator import evaluate_readiness
+from agents.requirements.llm import parse_extraction_payload
+from agents.requirements.prompt_builder import build_communicator_prompt, build_requirements_prompt
+from agents.requirements.schema import DataCenterSpec, RequirementsState
+from agents.requirements.storage import utc_now
+from agents.requirements.validator import evaluate_readiness
 
 
 def test_prompt_contains_required_sections() -> None:

@@ -5,11 +5,11 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from objectives.models import ObjectiveSpec
+from engine.objectives.models import ObjectiveSpec
 from pipeline.end_to_end import EndToEndRunner
 from pipeline.models import EndToEndResult, PipelineResult
 from pipeline.orchestrator import Pipeline
-from programmer.fingerprint import spec_hash
+from agents.programmer.fingerprint import spec_hash
 
 
 def parse_args() -> argparse.Namespace:

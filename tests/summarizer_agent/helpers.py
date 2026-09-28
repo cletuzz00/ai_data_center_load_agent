@@ -4,18 +4,18 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from optimization.models import BASELINE_CANDIDATE_ID, CandidateEvaluation, OptimizationResult
-from pcoder.hashing import sha256_text
-from programmer.fingerprint import spec_hash
-from requirements.schema import DataCenterSpec
-from requirements.storage import utc_now
-from selection.models import (
+from engine.optimization.models import BASELINE_CANDIDATE_ID, CandidateEvaluation, OptimizationResult
+from agents.pcoder.hashing import sha256_text
+from agents.programmer.fingerprint import spec_hash
+from agents.requirements.schema import DataCenterSpec
+from agents.requirements.storage import utc_now
+from engine.selection.models import (
     CandidateComparisonRecord,
     CandidateEligibility,
     SelectionPolicy,
     SelectionResult,
 )
-from selection.policy import policy_hash
+from engine.selection.policy import policy_hash
 from tests.selection_agent.helpers import (
     make_evaluation,
     make_optimization_result,

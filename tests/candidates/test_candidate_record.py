@@ -1,6 +1,6 @@
 """CandidateRecord provenance tests."""
 
-from candidates.record import CandidateRecord
+from shared.candidates.record import CandidateRecord
 
 
 def test_candidate_record_frozen() -> None:

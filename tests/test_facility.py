@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from electrical.facility import (
+from engine.electrical.facility import (
     apparent_power_va,
     facility_power_w,
     it_power_w,

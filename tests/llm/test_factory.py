@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from analyzer.providers.mock import MockAnalyzerLLM
-from analyzer.providers.qwen import QwenAnalyzerLLM
-from designer.providers.mock import MockDesignerLLM
-from designer.providers.qwen import QwenDesignerLLM
-from llm.config import RoleModelConfig
-from llm.factory import (
+from agents.analyzer.providers.mock import MockAnalyzerLLM
+from agents.analyzer.providers.qwen import QwenAnalyzerLLM
+from agents.designer.providers.mock import MockDesignerLLM
+from agents.designer.providers.qwen import QwenDesignerLLM
+from shared.llm.config import RoleModelConfig
+from shared.llm.factory import (
     build_analyzer_llm,
     build_communicator_llm,
     build_designer_llm,
@@ -21,20 +21,20 @@ from llm.factory import (
     build_requirements_llm,
     build_summarizer_llm,
 )
-from pcoder.providers.mock import MockPCoderLLM
-from pcoder.providers.qwen import QwenPCoderLLM
-from programmer.providers.mock import MockProgrammerLLM
-from programmer.providers.qwen import QwenProgrammerLLM
-from requirements.communicator import MockCommunicatorLLM
-from requirements.llm import MockRequirementsLLM
-from requirements.providers.openai_compat import (
+from agents.pcoder.providers.mock import MockPCoderLLM
+from agents.pcoder.providers.qwen import QwenPCoderLLM
+from agents.programmer.providers.mock import MockProgrammerLLM
+from agents.programmer.providers.qwen import QwenProgrammerLLM
+from agents.requirements.communicator import MockCommunicatorLLM
+from agents.requirements.llm import MockRequirementsLLM
+from agents.requirements.providers.openai_compat import (
     OpenAICompatCommunicatorLLM,
     OpenAICompatRequirementsLLM,
 )
-from judge.providers.mock import MockJudgeLLM
-from judge.providers.qwen import QwenJudgeLLM
-from summarizer.providers.mock import MockSummarizerLLM
-from summarizer.providers.qwen import QwenSummarizerLLM
+from agents.judge.providers.mock import MockJudgeLLM
+from agents.judge.providers.qwen import QwenJudgeLLM
+from agents.summarizer.providers.mock import MockSummarizerLLM
+from agents.summarizer.providers.qwen import QwenSummarizerLLM
 
 
 def _write_models(path: Path, provider: str) -> Path:

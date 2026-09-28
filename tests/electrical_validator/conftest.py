@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from validation.validator import ElectricalValidator
+from engine.validation.validator import ElectricalValidator
 
 
 @pytest.fixture

@@ -7,6 +7,17 @@ Deterministic Python executes, validates, enforces constraints, selects, verifie
 
 **Never allow an LLM narrative to override deterministic electrical truth.**
 
+## Repository layout
+
+| Path | Role |
+|------|------|
+| `agents/` | LLM roles (requirements, programmer, designer, judge, analyzer, pcoder, summarizer) |
+| `engine/` | Deterministic code (electrical, validation, executor, feasibility, objectives, selection, finalization, optimization) |
+| `shared/` | Shared helpers (`llm`, `candidates`, `experiments`, `paths`) |
+| `pipeline/` | End-to-end runner (`python -m pipeline`) |
+| `config/` | YAML defaults and model config |
+| `main.py` | M1 deterministic simulator only |
+
 ## Architecture
 
 ```

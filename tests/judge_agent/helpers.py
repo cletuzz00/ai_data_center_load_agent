@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from designer.models import DesignerResult, TestCase, TestPlan
-from executor.models import ExecutionResult
-from programmer.fingerprint import spec_hash
-from programmer.models import ProgrammerResult
-from requirements.schema import DataCenterSpec
-from requirements.storage import utc_now
-from validation.models import (
+from agents.designer.models import DesignerResult, TestCase, TestPlan
+from engine.executor.models import ExecutionResult
+from agents.programmer.fingerprint import spec_hash
+from agents.programmer.models import ProgrammerResult
+from agents.requirements.schema import DataCenterSpec
+from agents.requirements.storage import utc_now
+from engine.validation.models import (
     ElectricalMetrics,
     ElectricalValidationResult,
     ValidationViolation,
@@ -19,7 +19,7 @@ from validation.models import (
 BASELINE_SOURCE = '''\
 """Minimal baseline for judge tests."""
 import pandas as pd
-from requirements.schema import DataCenterSpec
+from agents.requirements.schema import DataCenterSpec
 
 def generate_load_profile(spec: DataCenterSpec) -> pd.DataFrame:
     return pd.DataFrame({

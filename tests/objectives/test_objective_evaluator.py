@@ -5,9 +5,9 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from objectives.evaluator import ObjectiveEvaluator
-from objectives.models import ObjectiveSpec
-from requirements.schema import DataCenterSpec
+from engine.objectives.evaluator import ObjectiveEvaluator
+from engine.objectives.models import ObjectiveSpec
+from agents.requirements.schema import DataCenterSpec
 
 
 def test_target_error_calculation() -> None:

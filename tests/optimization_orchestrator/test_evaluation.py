@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from analyzer.agent import AnalyzerAgent
-from analyzer.providers.mock import MockAnalyzerLLM
-from executor.executor import CodeExecutor
-from judge.agent import JudgeAgent
-from judge.providers.mock import MockJudgeLLM
-from optimization.evaluation import CandidateEvaluator, synthetic_judge_assessment
-from pcoder.hashing import sha256_text
+from agents.analyzer.agent import AnalyzerAgent
+from agents.analyzer.providers.mock import MockAnalyzerLLM
+from engine.executor.executor import CodeExecutor
+from agents.judge.agent import JudgeAgent
+from agents.judge.providers.mock import MockJudgeLLM
+from engine.optimization.evaluation import CandidateEvaluator, synthetic_judge_assessment
+from agents.pcoder.hashing import sha256_text
 from tests.executor.helpers import (
     fixture_source,
     install_designer_tests,
@@ -31,7 +31,7 @@ from tests.optimization_orchestrator.helpers import (
     make_spec,
     variant_source,
 )
-from validation.validator import ElectricalValidator
+from engine.validation.validator import ElectricalValidator
 
 
 def _evaluator(
