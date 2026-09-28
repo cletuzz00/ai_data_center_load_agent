@@ -1,7 +1,8 @@
 """Run Requirements → Programmer → Designer → CodeExecutor → … → PCoder one-shot.
 
 No auto-repair loop. PCoder runs at most once after Analyzer when repair/improve
-is recommended; does not re-run executor/validator.
+is recommended; does not re-run executor/validator. With ``run_pcoder=False`` the
+pipeline stops after the Analyzer and never constructs or calls PCoder.
 """
 
 from __future__ import annotations
@@ -45,10 +46,12 @@ class Pipeline:
         analyzer_llm: AnalyzerLLM | None = None,
         pcoder_llm: PCoderLLM | None = None,
         executor: CodeExecutor | None = None,
+        run_pcoder: bool = True,
     ) -> None:
         self.runs_dir = runs_dir
         self.run_id = run_id or uuid4().hex
         self.models_config_path = models_config_path
+        self.run_pcoder = run_pcoder
         self.requirements = RequirementsAgent(
             llm=requirements_llm,
             communicator=communicator_llm,
@@ -82,12 +85,14 @@ class Pipeline:
             run_id=self.run_id,
             models_config_path=models_config_path,
         )
-        self.pcoder = PCoderAgent(
-            llm=pcoder_llm,
-            runs_dir=runs_dir,
-            run_id=self.run_id,
-            models_config_path=models_config_path,
-        )
+        self.pcoder: PCoderAgent | None = None
+        if run_pcoder:
+            self.pcoder = PCoderAgent(
+                llm=pcoder_llm,
+                runs_dir=runs_dir,
+                run_id=self.run_id,
+                models_config_path=models_config_path,
+            )
         self.feasibility = FeasibilityChecker()
 
     def process_requirements(self, message: str) -> RequirementsAgentResult:
@@ -195,11 +200,12 @@ class Pipeline:
                 electrical_validation_result,
                 judge_assessment,
             )
-            pcoder_result = self._maybe_run_pcoder(
-                requirements_result.spec,
-                programmer_result,
-                analysis_result,
-            )
+            if self.run_pcoder:
+                pcoder_result = self._maybe_run_pcoder(
+                    requirements_result.spec,
+                    programmer_result,
+                    analysis_result,
+                )
         status: PipelineStatus
         if execution_result.status == "success":
             status = "success"
@@ -217,10 +223,11 @@ class Pipeline:
             judge_assessment=judge_assessment,
             analysis_result=analysis_result,
             pcoder_result=pcoder_result,
+            stopped_before=None if self.run_pcoder else "pcoder",
         )
 
     def _maybe_run_pcoder(self, spec, programmer_result, analysis_result):
-        if analysis_result is None:
+        if self.pcoder is None or analysis_result is None:
             return None
         if analysis_result.status != "completed":
             return None

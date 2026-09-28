@@ -60,6 +60,8 @@ class PipelineResult(BaseModel):
     judge_assessment: JudgeAssessment | None = None
     analysis_result: AnalysisResult | None = None
     pcoder_result: PCoderResult | None = None
+    # Set when the pipeline was deliberately cut short (demo path); None otherwise.
+    stopped_before: Literal["pcoder"] | None = None
     error_reason: str | None = None
 
 

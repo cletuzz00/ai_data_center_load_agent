@@ -18,6 +18,8 @@ Deterministic Python executes, validates, enforces constraints, selects, verifie
 | `config/` | YAML defaults and model config |
 | `main.py` | M1 deterministic simulator only |
 
+Full long-form reference: [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) (also [docs/SYSTEM_ARCHITECTURE.docx](docs/SYSTEM_ARCHITECTURE.docx)).
+
 ## Architecture
 
 ```
@@ -149,25 +151,39 @@ Optional research files: `load_profile_detailed.csv`, `metrics_detailed.json`, o
 
 ## How to run the agent pipeline
 
-End-to-end path (Requirements → Feasibility → Programmer → Designer → Optimization → Selection → Summarizer → Finalizer):
+**This branch (`demo-stop-before-pcoder`) stops just before PCoder.** The default
+command runs Requirements → Feasibility → Programmer → Designer → Code Executor →
+Electrical Validator → Judge → Analyzer, prints the baseline result, and exits.
+PCoder, the optimization loop, Candidate Selector, Summarizer and Finalizer are not run.
 
 ```bash
 # Ollama must be running with models from config/models.yaml
 PYTHONPATH=. python -m pipeline \
+  --message "Model a 100 MW AI data center operating around 90 MW"
+```
+
+Output ends with a `---- baseline result (stopped before PCoder) ----` block: the
+baseline `load_profile.csv` path, test counts, electrical validation pass/score,
+Judge verdict and the Analyzer's diagnosis / recommended next action. Artifacts land
+under `runs/<run_id>/` (no `final/` package on this path).
+
+Full chain (Requirements → … → Optimization → Selection → Summarizer → Finalizer):
+
+```bash
+PYTHONPATH=. python -m pipeline --full \
   --message "Model a 100 MW AI data center operating around 90 MW" \
   --target-mw 90
 ```
 
-Artifacts land under `runs/<run_id>/`; the simple package is `runs/<run_id>/final/`.
-
 Useful flags:
 
-- `--target-mw FLOAT` — set `ObjectiveSpec.target_total_power_mw`
-- `--max-iterations N` — override optimization loop budget
+- `--full` — complete chain; simple package lands in `runs/<run_id>/final/`
+- `--oneshot` — one-shot path including a single PCoder call (no optimization / final package)
+- `--target-mw FLOAT` — set `ObjectiveSpec.target_total_power_mw` (consumed by `--full`)
+- `--max-iterations N` — override optimization loop budget (`--full`)
 - `--models-config PATH` — alternate models YAML
-- `--oneshot` — debug one-shot Pipeline (no optimization / final package)
 
-Interactive mode (omit `--message`) clarifies until the spec is ready, then runs the full chain.
+Interactive mode (omit `--message`) clarifies until the spec is ready, then runs the selected path.
 
 Deterministic M1 simulator (no agents):
 

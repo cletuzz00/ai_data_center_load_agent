@@ -95,6 +95,34 @@ def test_ready_path_runs_programmer_designer_executor(tmp_path: Path) -> None:
             assert result.pcoder_result is not None
 
 
+def test_run_pcoder_false_skips_pcoder(tmp_path: Path) -> None:
+    """Demo path: everything through Analyzer runs, PCoder is never built or called."""
+    pcoder = MockPCoderLLM()
+    pipeline = Pipeline(
+        runs_dir=str(tmp_path),
+        run_id="pipe-no-pcoder",
+        requirements_llm=MockRequirementsLLM(
+            canned=[RequirementsExtraction(extracted_fields=dict(READY_FIELDS))]
+        ),
+        programmer_llm=MockProgrammerLLM(),
+        designer_llm=MockDesignerLLM(),
+        judge_llm=MockJudgeLLM(),
+        analyzer_llm=MockAnalyzerLLM(),
+        pcoder_llm=pcoder,
+        run_pcoder=False,
+    )
+    assert pipeline.pcoder is None
+    result = pipeline.run(["Use the complete baseline specification."])
+    assert result.status in {"success", "tests_failed", "program_failed"}
+    assert result.execution_result is not None
+    assert result.electrical_validation_result is not None
+    assert result.judge_assessment is not None
+    assert result.analysis_result is not None
+    assert result.pcoder_result is None
+    assert result.stopped_before == "pcoder"
+    assert pcoder.calls == 0
+
+
 def test_generation_failed_stops_before_designer(tmp_path: Path) -> None:
     bad = default_generation()
     programmer = MockProgrammerLLM(
