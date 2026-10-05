@@ -6,7 +6,7 @@ import ast
 from pathlib import Path
 from uuid import uuid4
 
-from agents.designer.contracts import PROMPT_VERSION
+from agents.designer.contracts import PROMPT_VERSION, REQUIRED_CATEGORIES, REQUIRED_TEST_FILES
 from agents.designer.models import DesignerResult, GeneratedTestFile, TestPlan
 from agents.designer.paths import UnsafeDesignerPathError, safe_relative_path
 from agents.designer.prompt_builder import build_designer_prompt
@@ -102,6 +102,7 @@ class DesignerAgent:
         )
 
         errors = _validate_generated_files(generation.files, design_id)
+        errors.extend(_validate_required_coverage(plan, generation.files))
         suite_text = "\n".join(item.content for item in generation.files)
         if REQUIRED_ENTRYPOINT not in suite_text:
             errors.append("generated tests do not reference generate_load_profile")
@@ -279,6 +280,22 @@ def _validate_generated_files(
                 ast.parse(item.content)
             except SyntaxError as exc:
                 errors.append(f"invalid Python syntax in {item.relative_path}: {exc}")
+    return errors
+
+
+def _validate_required_coverage(
+    plan: TestPlan,
+    files: list[GeneratedTestFile],
+) -> list[str]:
+    errors: list[str] = []
+    present_paths = {item.relative_path for item in files}
+    for required in REQUIRED_TEST_FILES:
+        if required not in present_paths:
+            errors.append(f"missing required test file: {required}")
+    present_categories = {case.category for case in plan.tests}
+    for required in REQUIRED_CATEGORIES:
+        if required not in present_categories:
+            errors.append(f"missing required test category: {required}")
     return errors
 
 

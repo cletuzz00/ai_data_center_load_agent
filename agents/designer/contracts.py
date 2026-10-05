@@ -8,9 +8,11 @@ from agents.programmer.contracts import (
     REQUIRED_ENTRYPOINT,
 )
 
-PROMPT_VERSION = "designer_v2"
+PROMPT_VERSION = "designer_v3"
 
 REQUIRED_CATEGORIES = (
+    "syntax",
+    "unit",
     "interface",
     "output_contract",
     "bounds",
@@ -20,6 +22,8 @@ REQUIRED_CATEGORIES = (
 
 REQUIRED_TEST_FILES = (
     "tests/conftest.py",
+    "tests/test_syntax.py",
+    "tests/test_unit.py",
     "tests/test_interface.py",
     "tests/test_equations.py",
     "tests/test_output_contract.py",
@@ -32,6 +36,8 @@ LAYER 2 — ElectricalValidator is a future independent checker. Do not replace 
 
 Required categories: {", ".join(REQUIRED_CATEGORIES)}
 
+Syntax: baseline.py parses (ast.parse) and imports without SyntaxError
+Unit: call {REQUIRED_ENTRYPOINT}(spec) and assert return type / non-empty frame
 Interface: expose {REQUIRED_ENTRYPOINT}(spec) -> pandas.DataFrame
 Columns: {", ".join(REQUIRED_COLUMNS)}
 Timesteps: duration_hours * 3600 / timestep_seconds
@@ -49,7 +55,10 @@ Workload types: training, inference, mixed, synthetic each produce a valid profi
 
 Use the actual DataCenterSpec values. Do not hard-code a different PUE.
 Use pytest and numpy.testing.allclose for floating-point checks.
-Do not execute the baseline. Do not claim tests passed.
+You (the Designer) must not execute the baseline while designing.
+The CodeExecutor will run these tests against baseline.py; tests MUST import and
+call {REQUIRED_ENTRYPOINT} where the category requires it (unit, interface,
+output_contract, bounds, equation, determinism).
 Do not invent requirements. Do not perform electrical site-capacity validation.
 """
 

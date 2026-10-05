@@ -64,8 +64,14 @@ def test_b_valid_baseline(tmp_path: Path) -> None:
     result = agent.design(spec, generated_programmer(spec), "def generate_load_profile(spec):\n    return None\n")
     assert llm.calls == 1
     assert result.status == "designed"
+    design_tests = tmp_path / "case-b" / "designer" / "design_001" / "tests"
     assert (tmp_path / "case-b" / "designer" / "design_001" / "test_plan.json").is_file()
-    assert (tmp_path / "case-b" / "designer" / "design_001" / "tests" / "test_interface.py").is_file()
+    assert (design_tests / "test_interface.py").is_file()
+    assert (design_tests / "test_syntax.py").is_file()
+    assert (design_tests / "test_unit.py").is_file()
+    categories = {case.category for case in result.test_plan.tests}
+    assert "syntax" in categories
+    assert "unit" in categories
 
 
 def test_c_spec_hash_mismatch(tmp_path: Path) -> None:
@@ -127,7 +133,44 @@ def test_h_required_categories(tmp_path: Path) -> None:
         run_id="case-h",
     ).design(spec, generated_programmer(spec), "def generate_load_profile(spec):\n    return None\n")
     categories = {case.category for case in result.test_plan.tests}
-    assert {"interface", "output_contract", "bounds", "equation", "determinism"} <= categories
+    assert {
+        "syntax",
+        "unit",
+        "interface",
+        "output_contract",
+        "bounds",
+        "equation",
+        "determinism",
+    } <= categories
+
+
+def test_h2_missing_syntax_unit_files_fails(tmp_path: Path) -> None:
+    """Incomplete suites without syntax/unit files are rejected."""
+    from agents.designer.providers.mock import default_files
+
+    spec = ready_spec()
+    incomplete = [
+        f
+        for f in default_files()
+        if f.relative_path not in {"tests/test_syntax.py", "tests/test_unit.py"}
+    ]
+    plan = default_test_plan("generation_001", spec_hash(spec))
+    plan = plan.model_copy(
+        update={
+            "tests": [case for case in plan.tests if case.category not in {"syntax", "unit"}]
+        }
+    )
+    generation = DesignerGeneration(test_plan=plan, files=incomplete)
+    result = DesignerAgent(
+        llm=MockDesignerLLM(generation=generation),
+        runs_dir=str(tmp_path),
+        run_id="case-h2",
+    ).design(spec, generated_programmer(spec), "def generate_load_profile(spec):\n    return None\n")
+    assert result.status == "design_failed"
+    assert any("test_syntax.py" in w for w in result.warnings)
+    assert any("test_unit.py" in w for w in result.warnings)
+    assert any("missing required test category: syntax" in w for w in result.warnings)
+    assert any("missing required test category: unit" in w for w in result.warnings)
 
 
 def test_i_provider_independence(tmp_path: Path) -> None:
@@ -167,6 +210,6 @@ def test_k_provenance(tmp_path: Path) -> None:
     assert result.spec_hash == spec_hash(spec)
     assert result.baseline_generation_id == "generation_001"
     assert result.design_id == "design_001"
-    assert result.prompt_version == "designer_v2"
+    assert result.prompt_version == "designer_v3"
     assert result.model_provider == "mock"
     assert result.model_name == "configurable-model-name"

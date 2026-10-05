@@ -47,3 +47,7 @@ def test_f_same_inputs_same_prompt() -> None:
     assert first == second
     assert '"pue": 1.2' in first
     assert PROMPT_VERSION in first
+    assert "tests/test_syntax.py" in first
+    assert "tests/test_unit.py" in first
+    assert "syntax" in first
+    assert "unit" in first

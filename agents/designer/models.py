@@ -18,6 +18,8 @@ class _StrictModel(BaseModel):
 
 
 TestCategory = Literal[
+    "syntax",
+    "unit",
     "interface",
     "shape",
     "bounds",
