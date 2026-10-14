@@ -5,8 +5,8 @@ from __future__ import annotations
 REQUIRED_FOR_BASELINE = frozenset(
     {
         "site_capacity_mw",
-        "number_of_servers",
-        "gpus_per_server",
+        "number_of_nodes",
+        "gpus_per_node",
         "gpu_idle_w",
         "gpu_max_w",
         "psu_efficiency",
@@ -21,8 +21,8 @@ REQUIRED_FOR_BASELINE = frozenset(
 QUESTION_PRIORITY = (
     "site_capacity_mw",
     "workload_type",
-    "number_of_servers",
-    "gpus_per_server",
+    "number_of_nodes",
+    "gpus_per_node",
     "gpu_idle_w",
     "gpu_max_w",
     "psu_efficiency",
@@ -34,7 +34,7 @@ QUESTION_PRIORITY = (
 )
 
 QUESTION_GROUPS = (
-    frozenset({"number_of_servers", "gpus_per_server"}),
+    frozenset({"number_of_nodes", "gpus_per_node"}),
     frozenset({"gpu_idle_w", "gpu_max_w"}),
     frozenset({"duration_hours", "timestep_seconds"}),
 )
@@ -43,14 +43,14 @@ MAX_CLARIFICATION_QUESTIONS = 5
 
 FIELD_LABELS = {
     "site_capacity_mw": "site capacity (MW)",
-    "number_of_servers": "number of servers",
-    "gpus_per_server": "GPUs per server",
+    "number_of_nodes": "number of nodes",
+    "gpus_per_node": "GPUs per node",
     "gpu_model": "GPU model",
     "gpu_idle_w": "GPU idle power (W)",
     "gpu_max_w": "GPU max power (W)",
     "cpu_power_w": "CPU power (W)",
     "memory_power_w": "memory power (W)",
-    "other_server_power_w": "miscellaneous server power (W)",
+    "other_node_power_w": "miscellaneous node power (W)",
     "psu_efficiency": "PSU efficiency",
     "pue": "PUE",
     "power_factor": "power factor",

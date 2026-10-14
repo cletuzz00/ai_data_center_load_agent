@@ -33,7 +33,7 @@ system_instructions: |
     def generate_load_profile(spec: DataCenterSpec) -> pandas.DataFrame
 
   Required columns:
-    time_seconds, gpu_utilization, gpu_power_w, server_power_w,
+    time_seconds, gpu_utilization, gpu_power_w, node_power_w,
     it_power_mw, facility_power_mw, apparent_power_mva, reactive_power_mvar
 
   Return a complete replacement candidate source file, not a patch or partial snippet.

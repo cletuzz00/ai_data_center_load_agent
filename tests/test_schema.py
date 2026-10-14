@@ -17,7 +17,7 @@ EXAMPLE_YAML = REPO_ROOT / "config" / "datacenter.yaml"
 
 def test_valid_config_accepts_required_fields(valid_config_dict: dict[str, Any]) -> None:
     config = DatacenterConfig.model_validate(valid_config_dict)
-    assert config.server.n_gpus == 8
+    assert config.node.n_gpus == 8
     assert config.facility.pue == 1.3
 
 
@@ -44,7 +44,7 @@ def test_power_factor_above_one_fails(valid_config_dict: dict[str, Any]) -> None
 
 def test_psu_efficiency_non_positive_fails(valid_config_dict: dict[str, Any]) -> None:
     payload = deepcopy(valid_config_dict)
-    payload["server"]["psu_efficiency"] = 0.0
+    payload["node"]["psu_efficiency"] = 0.0
     with pytest.raises(ValidationError):
         DatacenterConfig.model_validate(payload)
 

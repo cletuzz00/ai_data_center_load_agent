@@ -11,8 +11,8 @@ from agents.requirements.schema import DataCenterSpec
 def _spec(**overrides: object) -> DataCenterSpec:
     payload = {
         "site_capacity_mw": 100,
-        "number_of_servers": 10_000,
-        "gpus_per_server": 8,
+        "number_of_nodes": 10_000,
+        "gpus_per_node": 8,
         "gpu_idle_w": 100,
         "gpu_max_w": 700,
         "psu_efficiency": 0.95,
@@ -32,7 +32,7 @@ def test_c_prompt_preserves_canonical_values() -> None:
     prompt = build_programmer_prompt(_spec())
     assert '"site_capacity_mw": 100' in prompt or '"site_capacity_mw": 100.0' in prompt
     assert '"pue": 1.2' in prompt
-    assert '"number_of_servers": 10000' in prompt
+    assert '"number_of_nodes": 10000' in prompt
     assert "101" not in prompt.split("VALIDATED DATACENTERSPEC")[1].split("OUTPUT")[0]
 
 

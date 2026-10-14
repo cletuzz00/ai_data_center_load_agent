@@ -27,7 +27,7 @@ def valid_config_dict() -> dict[str, Any]:
             "p_idle_w": 100.0,
             "p_max_w": 700.0,
         },
-        "server": {
+        "node": {
             "n_gpus": 8,
             "p_cpu_w": 300.0,
             "p_memory_w": 100.0,
@@ -35,7 +35,7 @@ def valid_config_dict() -> dict[str, Any]:
             "psu_efficiency": 0.94,
         },
         "facility": {
-            "n_servers": 4,
+            "n_nodes": 4,
             "pue": 1.3,
             "power_factor": 0.95,
             "site_capacity_w": 100000.0,

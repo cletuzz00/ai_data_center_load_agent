@@ -110,7 +110,7 @@ auxiliary = overhead * (1 - cooling_fraction_of_overhead)
 
 Default `cooling_fraction_of_overhead = 0.85` lives in [`config/facility_defaults.yaml`](config/facility_defaults.yaml).
 
-Detailed GPU/server/PF columns may appear in `load_profile_detailed.csv` for research.
+Detailed GPU/node/PF columns may appear in `load_profile_detailed.csv` for research.
 
 ## Agent vs deterministic responsibilities
 

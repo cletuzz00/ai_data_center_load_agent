@@ -16,13 +16,13 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 def ready_spec(**overrides: object) -> DataCenterSpec:
     payload = {
         "site_capacity_mw": 100,
-        "number_of_servers": 10_000,
-        "gpus_per_server": 8,
+        "number_of_nodes": 10_000,
+        "gpus_per_node": 8,
         "gpu_idle_w": 100,
         "gpu_max_w": 700,
         "cpu_power_w": 300,
         "memory_power_w": 150,
-        "other_server_power_w": 100,
+        "other_node_power_w": 100,
         "psu_efficiency": 0.95,
         "pue": 1.2,
         "power_factor": 0.95,

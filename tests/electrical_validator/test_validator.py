@@ -22,13 +22,13 @@ from tests.electrical_validator.helpers import build_consistent_profile, make_ex
 def full_spec() -> DataCenterSpec:
     return DataCenterSpec(
         site_capacity_mw=100.0,
-        number_of_servers=100,
-        gpus_per_server=8,
+        number_of_nodes=100,
+        gpus_per_node=8,
         gpu_idle_w=100.0,
         gpu_max_w=700.0,
         cpu_power_w=300.0,
         memory_power_w=150.0,
-        other_server_power_w=100.0,
+        other_node_power_w=100.0,
         psu_efficiency=0.95,
         pue=1.2,
         power_factor=0.95,
@@ -93,13 +93,13 @@ def test_e_gpu_power_model_mismatch(tmp_path: Path, full_spec: DataCenterSpec) -
     assert "GPU_POWER_MODEL_MISMATCH" in _codes(result)
 
 
-def test_f_server_power_mismatch(tmp_path: Path, full_spec: DataCenterSpec) -> None:
+def test_f_node_power_mismatch(tmp_path: Path, full_spec: DataCenterSpec) -> None:
     frame = build_consistent_profile(full_spec)
-    frame["server_power_w"] = frame["server_power_w"] * 1.1
+    frame["node_power_w"] = frame["node_power_w"] * 1.1
     execution = make_execution_result(tmp_path, full_spec, frame)
     result = ElectricalValidator(runs_dir=tmp_path).validate(full_spec, execution)
     assert result.passed is False
-    assert "SERVER_POWER_MISMATCH" in _codes(result)
+    assert "NODE_POWER_MISMATCH" in _codes(result)
 
 
 def test_g_it_power_mismatch(tmp_path: Path, full_spec: DataCenterSpec) -> None:

@@ -37,7 +37,7 @@ def default_repair_response() -> AnalyzerLLMResponse:
                 target_location="workload-generation logic",
                 description=(
                     "Make workload generation capacity-aware while preserving existing "
-                    "GPU/server/facility equations"
+                    "GPU/node/facility equations"
                 ),
                 rationale="Peak facility demand exceeds specified site capacity",
                 addresses_root_causes=["RC001"],
@@ -50,7 +50,7 @@ def default_repair_response() -> AnalyzerLLMResponse:
                 verification=[
                     "SITE_CAPACITY_EXCEEDED disappears",
                     "capacity utilization <= 100%",
-                    "GPU/server/PUE/reactive checks remain passing",
+                    "GPU/node/PUE/reactive checks remain passing",
                 ],
             )
         ],
@@ -62,8 +62,8 @@ def default_repair_response() -> AnalyzerLLMResponse:
             ),
             PreservationConstraint(
                 id="PC002",
-                description="preserve server aggregation",
-                evidence_source="ElectricalValidationResult:server PASS",
+                description="preserve node aggregation",
+                evidence_source="ElectricalValidationResult:node PASS",
             ),
         ],
         do_not_change=[

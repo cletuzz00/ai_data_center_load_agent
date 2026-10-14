@@ -387,7 +387,7 @@ def synthetic_analysis_result(
                 category="capacity" if "CAPACITY" in code else "other",
                 description=(
                     "Adjust workload generation so facility demand stays within "
-                    f"site limits while preserving GPU/server/PUE equations ({code})"
+                    f"site limits while preserving GPU/node/PUE equations ({code})"
                 ),
                 rationale=f"Blocking electrical check failed: {code}",
                 addresses_root_causes=[rc_id],

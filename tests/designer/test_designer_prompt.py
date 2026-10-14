@@ -12,8 +12,8 @@ from agents.requirements.schema import DataCenterSpec
 def _spec() -> DataCenterSpec:
     return DataCenterSpec(
         site_capacity_mw=100,
-        number_of_servers=10_000,
-        gpus_per_server=8,
+        number_of_nodes=10_000,
+        gpus_per_node=8,
         gpu_idle_w=100,
         gpu_max_w=700,
         psu_efficiency=0.95,

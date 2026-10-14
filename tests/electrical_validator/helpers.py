@@ -40,11 +40,11 @@ def build_consistent_profile(
     gpu_power_w = idle + utilization * (pmax - idle)
     cpu = float(spec.cpu_power_w or 0.0)
     mem = float(spec.memory_power_w or 0.0)
-    other = float(spec.other_server_power_w or 0.0)
-    server_power_w = (
-        int(spec.gpus_per_server) * gpu_power_w + cpu + mem + other
+    other = float(spec.other_node_power_w or 0.0)
+    node_power_w = (
+        int(spec.gpus_per_node) * gpu_power_w + cpu + mem + other
     ) / float(spec.psu_efficiency)
-    it_power_mw = int(spec.number_of_servers) * server_power_w / WATTS_PER_MW
+    it_power_mw = int(spec.number_of_nodes) * node_power_w / WATTS_PER_MW
     cooling_fraction = float(
         spec.cooling_fraction_of_overhead
         if spec.cooling_fraction_of_overhead is not None
@@ -67,7 +67,7 @@ def build_consistent_profile(
             "auxiliary_power_mw": auxiliary_power_mw,
             "gpu_utilization": utilization,
             "gpu_power_w": gpu_power_w,
-            "server_power_w": server_power_w,
+            "node_power_w": node_power_w,
             "apparent_power_mva": apparent_power_mva,
             "reactive_power_mvar": reactive_power_mvar,
         }

@@ -20,7 +20,7 @@ _CHECK_LABELS = (
     "data_quality",
     "time_axis",
     "gpu",
-    "server",
+    "node",
     "it_power",
     "facility",
     "capacity",
@@ -71,7 +71,7 @@ def build_check_pass_fail(electrical: ElectricalValidationResult) -> dict[str, s
         # Map common violation codes to checks
         code_map = {
             "gpu": {"GPU_POWER_MODEL_MISMATCH", "GPU_UTILIZATION_OUT_OF_BOUNDS", "GPU_POWER_BELOW_IDLE", "GPU_POWER_ABOVE_MAX"},
-            "server": {"SERVER_POWER_MISMATCH"},
+            "node": {"NODE_POWER_MISMATCH"},
             "it_power": {"IT_POWER_MISMATCH", "NEGATIVE_ACTIVE_POWER"},
             "facility": {"FACILITY_POWER_MISMATCH", "FACILITY_POWER_BELOW_IT_POWER", "PUE_MISMATCH", "INVALID_PUE"},
             "capacity": {"SITE_CAPACITY_EXCEEDED"},

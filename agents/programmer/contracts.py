@@ -19,7 +19,7 @@ PRIMARY_COLUMNS = (
 DETAILED_COLUMNS = (
     "gpu_utilization",
     "gpu_power_w",
-    "server_power_w",
+    "node_power_w",
     "apparent_power_mva",
     "reactive_power_mvar",
 )
@@ -29,8 +29,8 @@ REQUIRED_COLUMNS = PRIMARY_COLUMNS
 
 TRUSTED_APIS = (
     "engine.electrical.gpu.gpu_power_w",
-    "engine.electrical.server.server_internal_power_w",
-    "engine.electrical.server.server_input_power_w",
+    "engine.electrical.node.node_internal_power_w",
+    "engine.electrical.node.node_input_power_w",
     "engine.electrical.facility.it_power_w",
     "engine.electrical.facility.facility_power_w",
     "engine.electrical.facility.total_power_w",
@@ -43,9 +43,9 @@ API_DESCRIPTION = """
 Trusted electrical APIs (import these; do not reimplement their equations):
 
 - engine.electrical.gpu.gpu_power_w(utilization, p_idle_w, p_max_w)
-- engine.electrical.server.server_internal_power_w(p_gpu_w, n_gpus, p_cpu_w, p_memory_w, p_misc_w)
-- engine.electrical.server.server_input_power_w(p_server_internal_w, psu_efficiency)
-- engine.electrical.facility.it_power_w(p_server_input_w, n_servers)
+- engine.electrical.node.node_internal_power_w(p_gpu_w, n_gpus, p_cpu_w, p_memory_w, p_misc_w)
+- engine.electrical.node.node_input_power_w(p_node_internal_w, psu_efficiency)
+- engine.electrical.facility.it_power_w(p_node_input_w, n_nodes)
 - engine.electrical.facility.total_power_w(p_it_w, pue)
 - engine.electrical.facility.overhead_breakdown_w(p_it_w, pue, cooling_fraction_of_overhead)
   -> (total_w, cooling_w, auxiliary_w)
@@ -61,13 +61,13 @@ Compose the physics functions above, then adapt units and column names.
 EQUATIONS_CONTRACT = """
 Power chain:
 
-GPU utilization -> GPU power -> server power -> IT power -> total facility power
+GPU utilization -> GPU power -> node power -> IT power -> total facility power
 -> cooling + auxiliary overhead split -> DataFrame -> load_profile.csv
 
 P_gpu(t) = P_gpu_idle + utilization(t) * (P_gpu_max - P_gpu_idle)
-P_server_internal(t) = n_gpus * P_gpu(t) + P_cpu + P_memory + P_other
-P_server_input(t) = P_server_internal(t) / PSU_efficiency
-P_IT(t) = n_servers * P_server_input(t)
+P_node_internal(t) = n_gpus * P_gpu(t) + P_cpu + P_memory + P_other
+P_node_input(t) = P_node_internal(t) / PSU_efficiency
+P_IT(t) = n_nodes * P_node_input(t)
 P_total(t) = P_IT(t) * PUE
 overhead(t) = P_total(t) - P_IT(t)
 P_cooling(t) = overhead(t) * cooling_fraction_of_overhead
@@ -93,7 +93,7 @@ Required PRIMARY columns (user-facing):
     time_seconds, total_power_mw, it_power_mw, cooling_power_mw, auxiliary_power_mw
 
 Recommended DETAILED columns (research/validation):
-    gpu_utilization, gpu_power_w, server_power_w,
+    gpu_utilization, gpu_power_w, node_power_w,
     apparent_power_mva, reactive_power_mvar
 
 Use cooling_fraction_of_overhead from the spec when set.
@@ -132,7 +132,7 @@ Workload: numpy.random.default_rng(random_seed); utilization in [0, 1];
 deterministic; training = high/moderate variation; inference = lower/burstier;
 mixed = blend; synthetic = generic bounded profile.
 
-If cpu_power_w, memory_power_w, other_server_power_w, or random_seed is null,
+If cpu_power_w, memory_power_w, other_node_power_w, or random_seed is null,
 you may use 0.0 / 0 only if listed in assumptions_used.
 Do not invent GPU, PUE, or power-factor values.
 Do not modify trusted project modules.

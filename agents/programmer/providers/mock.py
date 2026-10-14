@@ -21,7 +21,7 @@ from engine.electrical.facility import (
     reactive_power_var,
 )
 from engine.electrical.gpu import gpu_power_w
-from engine.electrical.server import server_input_power_w, server_internal_power_w
+from engine.electrical.node import node_input_power_w, node_internal_power_w
 from agents.requirements.schema import DataCenterSpec
 
 WATTS_PER_MW = 1_000_000.0
@@ -38,7 +38,7 @@ def generate_load_profile(spec: DataCenterSpec) -> pd.DataFrame:
     seed = spec.random_seed if spec.random_seed is not None else 0
     p_cpu_w = spec.cpu_power_w if spec.cpu_power_w is not None else 0.0
     p_memory_w = spec.memory_power_w if spec.memory_power_w is not None else 0.0
-    p_misc_w = spec.other_server_power_w if spec.other_server_power_w is not None else 0.0
+    p_misc_w = spec.other_node_power_w if spec.other_node_power_w is not None else 0.0
     cooling_fraction = (
         spec.cooling_fraction_of_overhead
         if spec.cooling_fraction_of_overhead is not None
@@ -58,11 +58,11 @@ def generate_load_profile(spec: DataCenterSpec) -> pd.DataFrame:
         utilization = rng.uniform(low, high, size=n_steps)
     utilization = np.clip(utilization, 0.0, 1.0)
     p_gpu = gpu_power_w(utilization, spec.gpu_idle_w, spec.gpu_max_w)
-    p_internal = server_internal_power_w(
-        p_gpu, spec.gpus_per_server, p_cpu_w, p_memory_w, p_misc_w
+    p_internal = node_internal_power_w(
+        p_gpu, spec.gpus_per_node, p_cpu_w, p_memory_w, p_misc_w
     )
-    p_input = server_input_power_w(p_internal, spec.psu_efficiency)
-    p_it = it_power_w(p_input, spec.number_of_servers)
+    p_input = node_input_power_w(p_internal, spec.psu_efficiency)
+    p_it = it_power_w(p_input, spec.number_of_nodes)
     p_total, p_cooling, p_aux = overhead_breakdown_w(p_it, spec.pue, cooling_fraction)
     s_va = apparent_power_va(p_total, spec.power_factor)
     q_var = reactive_power_var(p_total, s_va)
@@ -76,7 +76,7 @@ def generate_load_profile(spec: DataCenterSpec) -> pd.DataFrame:
             "auxiliary_power_mw": p_aux / WATTS_PER_MW,
             "gpu_utilization": utilization,
             "gpu_power_w": p_gpu,
-            "server_power_w": p_input,
+            "node_power_w": p_input,
             "apparent_power_mva": s_va / WATTS_PER_MW,
             "reactive_power_mvar": q_var / WATTS_PER_MW,
         }
@@ -118,7 +118,7 @@ def default_generation() -> ProgrammerGeneration:
         assumptions_used=[
             "cpu_power_w defaults to 0.0 when null",
             "memory_power_w defaults to 0.0 when null",
-            "other_server_power_w defaults to 0.0 when null",
+            "other_node_power_w defaults to 0.0 when null",
             "random_seed defaults to 0 when null",
             "cooling_fraction_of_overhead defaults to documented facility default 0.85 when null",
         ],

@@ -26,14 +26,14 @@ class DataCenterSpec(_StrictModel):
 
     project_name: str | None = None
     site_capacity_mw: float | None = None
-    number_of_servers: int | None = None
-    gpus_per_server: int | None = None
+    number_of_nodes: int | None = None
+    gpus_per_node: int | None = None
     gpu_model: str | None = None
     gpu_idle_w: float | None = None
     gpu_max_w: float | None = None
     cpu_power_w: float | None = None
     memory_power_w: float | None = None
-    other_server_power_w: float | None = None
+    other_node_power_w: float | None = None
     psu_efficiency: float | None = None
     pue: float | None = None
     power_factor: float | None = None
@@ -64,8 +64,8 @@ SPEC_FIELD_NAMES = tuple(DataCenterSpec.model_fields.keys())
 
 SPEC_INT_FIELDS = frozenset(
     {
-        "number_of_servers",
-        "gpus_per_server",
+        "number_of_nodes",
+        "gpus_per_node",
         "timestep_seconds",
         "random_seed",
     }
@@ -77,7 +77,7 @@ SPEC_FLOAT_FIELDS = frozenset(
         "gpu_max_w",
         "cpu_power_w",
         "memory_power_w",
-        "other_server_power_w",
+        "other_node_power_w",
         "psu_efficiency",
         "pue",
         "power_factor",

@@ -50,17 +50,17 @@ def extract_from_user_text(message: str) -> RequirementsExtraction:
     if capacity:
         fields["site_capacity_mw"] = float(capacity.group(1))
 
-    servers = re.search(r"([\d,]+)\s*servers?", message, re.IGNORECASE)
-    if servers:
-        fields["number_of_servers"] = int(servers.group(1).replace(",", ""))
+    nodes = re.search(r"([\d,]+)\s*nodes?", message, re.IGNORECASE)
+    if nodes:
+        fields["number_of_nodes"] = int(nodes.group(1).replace(",", ""))
 
     gpus = re.search(
-        r"(\d+)\s*GPUs?(?:\s+per\s+server|\s+each)?",
+        r"(\d+)\s*GPUs?(?:\s+per\s+node|\s+each)?",
         message,
         re.IGNORECASE,
     )
     if gpus:
-        fields["gpus_per_server"] = int(gpus.group(1))
+        fields["gpus_per_node"] = int(gpus.group(1))
 
     pue = re.search(
         r"PUE(?:\s+is|\s+to|=)?\s+(\d+(?:\.\d+)?)",

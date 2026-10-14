@@ -32,8 +32,8 @@ def evaluate_readiness(
     warnings: list[str] = list(extra_warnings or [])
 
     _check_positive(spec, "site_capacity_mw", invalid)
-    _check_positive_int(spec, "number_of_servers", invalid)
-    _check_positive_int(spec, "gpus_per_server", invalid)
+    _check_positive_int(spec, "number_of_nodes", invalid)
+    _check_positive_int(spec, "gpus_per_node", invalid)
     if spec.gpu_idle_w is not None and spec.gpu_idle_w < 0:
         invalid.append("gpu_idle_w")
     if spec.gpu_max_w is not None and spec.gpu_max_w <= 0:
@@ -191,10 +191,10 @@ def _known_summary(spec: DataCenterSpec) -> str:
     parts: list[str] = []
     if spec.site_capacity_mw is not None:
         parts.append(f"a {spec.site_capacity_mw:g} MW site")
-    if spec.number_of_servers is not None:
-        parts.append(f"{spec.number_of_servers:,} servers")
-    if spec.gpus_per_server is not None:
-        parts.append(f"{spec.gpus_per_server} GPUs per server")
+    if spec.number_of_nodes is not None:
+        parts.append(f"{spec.number_of_nodes:,} nodes")
+    if spec.gpus_per_node is not None:
+        parts.append(f"{spec.gpus_per_node} GPUs per node")
     if spec.pue is not None:
         parts.append(f"PUE {spec.pue:g}")
     if spec.workload_type is not None:
@@ -207,9 +207,9 @@ def _known_summary(spec: DataCenterSpec) -> str:
 
 
 def _group_question(spec: DataCenterSpec, group: frozenset[str], context: str) -> str:
-    if group == frozenset({"number_of_servers", "gpus_per_server"}):
+    if group == frozenset({"number_of_nodes", "gpus_per_node"}):
         return (
-            f"{context}How many servers and how many GPUs per server should be modeled?"
+            f"{context}How many nodes and how many GPUs per node should be modeled?"
         )
     if group == frozenset({"gpu_idle_w", "gpu_max_w"}):
         return (

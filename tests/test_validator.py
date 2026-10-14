@@ -81,7 +81,7 @@ def test_negative_electrical_load_fails(
     valid_profile: pd.DataFrame,
 ) -> None:
     result = validate_load_profile(
-        _mutate(valid_profile, "p_server_input_w", 0, -10.0),
+        _mutate(valid_profile, "p_node_input_w", 0, -10.0),
         datacenter_config,
     )
     assert not result.passed

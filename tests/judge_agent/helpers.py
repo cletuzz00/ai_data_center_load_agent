@@ -30,7 +30,7 @@ def generate_load_profile(spec: DataCenterSpec) -> pd.DataFrame:
         "auxiliary_power_mw": [0.03],
         "gpu_utilization": [0.5],
         "gpu_power_w": [400.0],
-        "server_power_w": [1000.0],
+        "node_power_w": [1000.0],
         "apparent_power_mva": [1.263],
         "reactive_power_mvar": [0.4],
     })
@@ -40,13 +40,13 @@ def generate_load_profile(spec: DataCenterSpec) -> pd.DataFrame:
 def make_spec(**overrides) -> DataCenterSpec:
     data = dict(
         site_capacity_mw=100.0,
-        number_of_servers=100,
-        gpus_per_server=8,
+        number_of_nodes=100,
+        gpus_per_node=8,
         gpu_idle_w=100.0,
         gpu_max_w=700.0,
         cpu_power_w=300.0,
         memory_power_w=150.0,
-        other_server_power_w=100.0,
+        other_node_power_w=100.0,
         psu_efficiency=0.95,
         pue=1.2,
         power_factor=0.95,

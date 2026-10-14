@@ -40,7 +40,7 @@ communicator_instructions: |
   - ambiguous: wording has more than one interpretation that would change the model
 
   Do NOT re-ask for fields that are already confirmed and valid in the checklist
-  (site capacity, servers, GPUs, GPU idle/max W, PSU efficiency, PUE, power factor,
+  (site capacity, nodes, GPUs, GPU idle/max W, PSU efficiency, PUE, power factor,
   workload type, duration, timestep).
 
   Do NOT invent engineering numbers.

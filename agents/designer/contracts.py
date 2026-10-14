@@ -44,8 +44,8 @@ Timesteps: duration_hours * 3600 / timestep_seconds
 Time axis: starts at origin, monotonic, constant step, no duplicates
 Utilization: 0 <= gpu_utilization <= 1
 GPU power: gpu_idle_w <= gpu_power_w <= gpu_max_w
-Server: internal = n_gpus * gpu + cpu + memory + other; input = internal / psu_efficiency
-IT: it_power_mw = n_servers * server_input_w / 1e6
+Node: internal = n_gpus * gpu + cpu + memory + other; input = internal / psu_efficiency
+IT: it_power_mw = n_nodes * node_input_w / 1e6
 Facility: facility_power_mw ≈ it_power_mw * pue
 Apparent: apparent_power_mva ≈ facility_power_mw / power_factor
 Reactive: Q ≈ sqrt(S^2 - P^2)

@@ -14,15 +14,15 @@ from engine.electrical.facility import (
 )
 from engine.electrical.gpu import gpu_power_w
 from engine.electrical.schema import DatacenterConfig
-from engine.electrical.server import server_input_power_w, server_internal_power_w
+from engine.electrical.node import node_input_power_w, node_internal_power_w
 from engine.electrical.workload import generate_timestamps, generate_utilization, n_steps
 
 LOAD_PROFILE_COLUMNS = (
     "timestamp",
     "utilization",
     "p_gpu_w",
-    "p_server_internal_w",
-    "p_server_input_w",
+    "p_node_internal_w",
+    "p_node_input_w",
     "p_it_w",
     "p_facility_w",
     "p_cooling_w",
@@ -45,18 +45,18 @@ def generate_load_profile(config: DatacenterConfig) -> pd.DataFrame:
     step_count = n_steps(config.time)
     utilization = generate_utilization(config.workload, step_count)
     p_gpu = gpu_power_w(utilization, config.gpu.p_idle_w, config.gpu.p_max_w)
-    p_server_internal = server_internal_power_w(
+    p_node_internal = node_internal_power_w(
         p_gpu,
-        config.server.n_gpus,
-        config.server.p_cpu_w,
-        config.server.p_memory_w,
-        config.server.p_misc_w,
+        config.node.n_gpus,
+        config.node.p_cpu_w,
+        config.node.p_memory_w,
+        config.node.p_misc_w,
     )
-    p_server_input = server_input_power_w(
-        p_server_internal,
-        config.server.psu_efficiency,
+    p_node_input = node_input_power_w(
+        p_node_internal,
+        config.node.psu_efficiency,
     )
-    p_it = it_power_w(p_server_input, config.facility.n_servers)
+    p_it = it_power_w(p_node_input, config.facility.n_nodes)
     p_facility, p_cooling, p_auxiliary = overhead_breakdown_w(
         p_it,
         config.facility.pue,
@@ -70,8 +70,8 @@ def generate_load_profile(config: DatacenterConfig) -> pd.DataFrame:
             "timestamp": generate_timestamps(config.time),
             "utilization": utilization,
             "p_gpu_w": p_gpu,
-            "p_server_internal_w": p_server_internal,
-            "p_server_input_w": p_server_input,
+            "p_node_internal_w": p_node_internal,
+            "p_node_input_w": p_node_input,
             "p_it_w": p_it,
             "p_facility_w": p_facility,
             "p_cooling_w": p_cooling,

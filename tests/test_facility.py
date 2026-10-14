@@ -13,8 +13,8 @@ from engine.electrical.facility import (
 
 
 def test_it_and_facility_scale() -> None:
-    p_server_input_w = np.array([2000.0, 4000.0])
-    p_it = it_power_w(p_server_input_w, n_servers=10)
+    p_node_input_w = np.array([2000.0, 4000.0])
+    p_it = it_power_w(p_node_input_w, n_nodes=10)
     p_facility = facility_power_w(p_it, pue=1.3)
     np.testing.assert_allclose(p_it, [20_000.0, 40_000.0])
     np.testing.assert_allclose(p_facility, p_it * 1.3)

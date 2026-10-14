@@ -174,7 +174,7 @@ def test_g_preservation_constraints(tmp_path: Path) -> None:
     )
     prompt = llm.prompts[0]
     assert "preserve GPU power equation" in prompt
-    assert "preserve PUE" in prompt or "preserve server aggregation" in prompt
+    assert "preserve PUE" in prompt or "preserve node aggregation" in prompt
     assert any("GPU" in c or "gpu" in c.lower() for c in result.preserved_constraints)
 
 

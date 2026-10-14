@@ -11,7 +11,7 @@ ViolationCategory = Literal[
     "data_quality",
     "time_axis",
     "gpu",
-    "server",
+    "node",
     "it_load",
     "facility",
     "capacity",
@@ -50,8 +50,8 @@ class ElectricalMetrics(_StrictModel):
     peak_gpu_power_w: float | None = None
     average_gpu_power_w: float | None = None
 
-    peak_server_power_w: float | None = None
-    average_server_power_w: float | None = None
+    peak_node_power_w: float | None = None
+    average_node_power_w: float | None = None
 
     peak_it_power_mw: float | None = None
     average_it_power_mw: float | None = None

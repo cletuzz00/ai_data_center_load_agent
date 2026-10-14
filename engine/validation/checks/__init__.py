@@ -16,7 +16,7 @@ from engine.validation.checks.it_power import validate_it_power
 from engine.validation.checks.power_factor import validate_power_factor
 from engine.validation.checks.ramp_rate import validate_ramp_rate
 from engine.validation.checks.reactive_power import validate_reactive_power
-from engine.validation.checks.server import validate_server
+from engine.validation.checks.node import validate_node
 from engine.validation.checks.time_axis import validate_time_axis
 from engine.validation.config import ValidationToleranceConfig
 from engine.validation.models import CheckResult
@@ -30,7 +30,7 @@ CheckFn = Callable[
 EQUATION_CHECKS: list[CheckFn] = [
     validate_time_axis,
     validate_gpu,
-    validate_server,
+    validate_node,
     validate_it_power,
     validate_facility,
     validate_capacity,
