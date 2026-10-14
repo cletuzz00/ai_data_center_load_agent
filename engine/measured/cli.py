@@ -9,6 +9,7 @@ from pathlib import Path
 from engine.measured.distance import realism_distance
 from engine.measured.features import extract_features
 from engine.measured.loader import load_manifest, load_measured_profile, resolve_dataset_path
+from engine.measured.resample import align_candidate_for_scoring, resolve_score_timestep
 from engine.measured.split import chronological_split
 from shared.paths import repo_root
 
@@ -91,8 +92,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "score":
         profile_path = args.profile if args.profile.is_file() else root / args.profile
         profile = load_measured_profile(profile_path, format="canonical_v1")
-        candidate_features = extract_features(profile)
+        reference_frame = split.holdout if args.against == "holdout" else split.train
         reference = holdout_features if args.against == "holdout" else train_features
+        score_timestep = resolve_score_timestep(
+            reference_frame,
+            manifest_timestep_seconds=manifest.timestep_seconds,
+        )
+        aligned_profile, align_meta = align_candidate_for_scoring(
+            profile, score_timestep
+        )
+        candidate_features = extract_features(aligned_profile)
         score = realism_distance(
             candidate_features,
             reference,
@@ -103,6 +112,7 @@ def main(argv: list[str] | None = None) -> int:
             "dataset_id": manifest.dataset_id,
             "against": args.against,
             "profile": str(profile_path),
+            "alignment": align_meta,
             "realism_score": score.model_dump(mode="json"),
             "candidate_features": candidate_features.model_dump(mode="json"),
             "reference_features": reference.model_dump(mode="json"),
@@ -112,6 +122,10 @@ def main(argv: list[str] | None = None) -> int:
         )
         _write_json(out, payload)
         print(f"against={args.against}")
+        print(
+            f"align_action={align_meta['align_action']} "
+            f"score_timestep_seconds={align_meta['score_timestep_seconds']}"
+        )
         print(f"realism_distance={score.realism_distance:.6f}")
         print(f"wrote={out}")
         return 0

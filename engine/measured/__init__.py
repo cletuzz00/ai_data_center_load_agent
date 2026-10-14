@@ -12,12 +12,18 @@ from engine.measured.prior import (
     load_train_features,
     prior_hash,
 )
+from engine.measured.resample import (
+    align_candidate_for_scoring,
+    resample_to_timestep,
+    resolve_score_timestep,
+)
 from engine.measured.split import chronological_split
 
 __all__ = [
     "MeasuredDatasetManifest",
     "ProfileFeatures",
     "RealismScore",
+    "align_candidate_for_scoring",
     "build_measured_prior",
     "chronological_split",
     "extract_features",
@@ -26,4 +32,6 @@ __all__ = [
     "load_train_features",
     "prior_hash",
     "realism_distance",
+    "resample_to_timestep",
+    "resolve_score_timestep",
 ]
