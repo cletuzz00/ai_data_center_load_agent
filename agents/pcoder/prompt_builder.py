@@ -57,6 +57,7 @@ def build_pcoder_prompt(
     prompt_version: str = PROMPT_VERSION,
     templates: dict[str, str] | None = None,
     max_source_chars: int = DEFAULT_MAX_SOURCE_CHARS,
+    measured_prior: str | None = None,
 ) -> str:
     prompts = templates or load_prompt_templates()
     source_text, truncated = _truncate(source_candidate, max_source_chars)
@@ -132,4 +133,10 @@ def build_pcoder_prompt(
         + ", ".join(REQUIRED_COLUMNS),
         "### EXPECTED STRUCTURED RESPONSE\n" + prompts["expected_response"].strip(),
     ]
+    if measured_prior:
+        sections.insert(
+            3,
+            "### MEASURED WORKLOAD PRIOR (statistics only)\n"
+            + measured_prior.strip(),
+        )
     return "\n\n".join(sections)

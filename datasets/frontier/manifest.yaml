@@ -1,0 +1,27 @@
+# Provenance for Frontier measured telemetry (Phase 1).
+dataset_id: frontier_2023
+source_csv: datasets/Frontier_Dataset.csv
+source_sha256: bed0bc669485ba6f06c099dc9e887b0ee428dfbf1505e22e5a595d051d6b63d3
+format: frontier_v1
+timestep_seconds: 600
+timezone_note: naive local timestamps as published in source CSV
+units:
+  power: MW
+  waste_heat: MW_thermal_proxy
+column_map:
+  "Date/Time": timestamp
+  "Frontier Total Power": total_power_mw
+  "Frontier Compute Power": it_power_mw
+  "Frontier Facility accessory Power": auxiliary_power_mw
+  "Overall_WasteHeat": cooling_power_mw
+  "Power Usage Effectiveness?": pue_observed
+notes:
+  - cooling_power_mw is Overall_WasteHeat (heat-rejection proxy), not metered electrical cooling.
+  - Coolant temperature/flow columns are ignored in Phase 1.
+  - Overall-average Coolant Return Temp has dirty string dtypes in the source file.
+split:
+  strategy: chronological
+  train_end_exclusive: "2023-10-01T00:00:00"
+  train_role: train
+  holdout_role: holdout
+feature_version: measured_features_v1

@@ -64,3 +64,20 @@ def test_cli_contract_requires_argparse_spec() -> None:
     assert 'parser.add_argument("--spec", required=True)' in prompt
     assert "Do NOT use sys.argv[1]" in prompt
     assert PROMPT_VERSION in prompt
+
+
+def test_measured_prior_section_optional() -> None:
+    without = build_programmer_prompt(_spec())
+    assert "MEASURED WORKLOAD PRIOR" not in without
+    with_prior = build_programmer_prompt(
+        _spec(),
+        measured_prior=(
+            "MEASURED WORKLOAD PRIOR (statistics only).\n"
+            "Do not embed, copy, interpolate, or hard-code the measured time series.\n"
+            "- total_power_mw peak (max): 28.5\n"
+            "- total_power_mw mean: 12.2\n"
+        ),
+    )
+    assert "### MEASURED WORKLOAD PRIOR (statistics only)" in with_prior
+    assert "Do not embed, copy, interpolate" in with_prior
+    assert "28.5" in with_prior

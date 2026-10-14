@@ -113,6 +113,7 @@ class OptimizationOrchestrator:
             runs_dir=runs_dir,
             run_id=self.run_id,
         )
+        self.measured_prior: str | None = None
 
     def run(
         self,
@@ -121,8 +122,12 @@ class OptimizationOrchestrator:
         designer_result: DesignerResult,
         config: OptimizationConfig | None = None,
         objective: ObjectiveSpec | None = None,
+        measured_prior: str | None = None,
     ) -> OptimizationResult:
         self.objective = objective
+        self.measured_prior = measured_prior
+        if measured_prior is not None:
+            self.pcoder.measured_prior = measured_prior
         cfg = config or load_optimization_config(self.optimization_config_path)
         started = time.monotonic()
         started_at = utc_now()
@@ -278,6 +283,7 @@ class OptimizationOrchestrator:
                     else None
                 ),
                 analysis_source_candidate_id=analysis_source_id,
+                measured_prior=self.measured_prior,
             )
             record = CandidateGenerationRecord(
                 iteration=iteration,

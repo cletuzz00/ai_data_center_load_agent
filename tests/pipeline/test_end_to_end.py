@@ -116,6 +116,68 @@ def test_happy_path_writes_final_package(tmp_path: Path) -> None:
         assert (final_dir / "load_profile.csv").exists()
 
 
+def test_measured_prior_injected_into_programmer_prompt(tmp_path: Path) -> None:
+    import pandas as pd
+
+    csv_path = tmp_path / "frontier.csv"
+    rows = []
+    for month, total in ((1, 11.0), (2, 12.0), (10, 20.0), (11, 21.0)):
+        rows.append(
+            {
+                "Date/Time": f"2023-{month:02d}-01 0:00",
+                "Overall_WasteHeat": 1.0,
+                "Frontier Compute Power": total - 1.0,
+                "Frontier Facility accessory Power": 0.5,
+                "Frontier Total Power": total,
+                "Power Usage Effectiveness?": 1.05,
+            }
+        )
+    pd.DataFrame(rows).to_csv(csv_path, index=False)
+    manifest_path = tmp_path / "manifest.yaml"
+    manifest_path.write_text(
+        "\n".join(
+            [
+                "dataset_id: e2e_frontier",
+                f"source_csv: {csv_path}",
+                "format: frontier_v1",
+                "timestep_seconds: 600",
+                "split:",
+                "  strategy: chronological",
+                '  train_end_exclusive: "2023-10-01T00:00:00"',
+                "feature_version: measured_features_v1",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    programmer = MockProgrammerLLM()
+    runner = _runner(
+        tmp_path,
+        run_id="e2e-measured",
+        programmer_llm=programmer,
+        measured_dataset=csv_path,
+        measured_manifest=manifest_path,
+    )
+    assert runner.measured_prior is not None
+    assert "Do not embed" in runner.measured_prior
+    assert "e2e_frontier" in runner.measured_prior
+    # Holdout peaks (20/21) must not appear as the train peak prior.
+    assert "peak (max): 12" in runner.measured_prior or "12" in runner.measured_prior
+    result = runner.run(
+        ["Use the complete baseline specification."],
+        max_iterations=1,
+    )
+    assert programmer.calls >= 1
+    assert "### MEASURED WORKLOAD PRIOR (statistics only)" in programmer.prompts[0]
+    assert "Do not embed, copy, interpolate" in programmer.prompts[0]
+    history = (tmp_path / runner.run_id / "requirements_history.jsonl").read_text(
+        encoding="utf-8"
+    )
+    assert "MEASURED_PRIOR_LOADED" in history
+    assert result.programmer_result is not None
+    assert result.programmer_result.generation_metadata.get("measured_prior") is True
+
+
 def test_oneshot_pipeline_has_no_finalization(tmp_path: Path) -> None:
     pipeline = Pipeline(
         runs_dir=str(tmp_path),

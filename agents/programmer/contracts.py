@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PROMPT_VERSION = "programmer_v3"
+PROMPT_VERSION = "programmer_v4"
 
 REQUIRED_ENTRYPOINT = "generate_load_profile"
 

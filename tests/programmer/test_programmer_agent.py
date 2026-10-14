@@ -103,7 +103,7 @@ def test_d_structured_output(tmp_path: Path) -> None:
     assert result.dependencies
     assert result.entrypoint == "generate_load_profile"
     assert "spec_hash" in result.generation_metadata
-    assert result.generation_metadata["prompt_version"] == "programmer_v3"
+    assert result.generation_metadata["prompt_version"] == "programmer_v4"
     assert result.assumptions_used
 
 

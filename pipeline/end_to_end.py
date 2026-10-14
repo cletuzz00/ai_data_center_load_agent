@@ -19,6 +19,7 @@ from engine.finalization.finalizer import Finalizer
 from agents.judge.agent import JudgeAgent
 from agents.judge.provider import JudgeLLM
 from shared.llm.factory import build_designer_llm, build_programmer_llm
+from engine.measured.prior import build_measured_prior, prior_hash
 from engine.objectives.models import ObjectiveSpec
 from engine.optimization.config import load_optimization_config
 from engine.optimization.models import OptimizationConfig
@@ -32,10 +33,13 @@ from agents.requirements.communicator import CommunicatorLLM
 from agents.requirements.llm import RequirementsLLM
 from agents.requirements.requirements_agent import RequirementsAgent
 from agents.requirements.schema import RequirementsAgentResult
+from agents.requirements.storage import append_history
 from engine.selection.selector import CandidateSelector
 from agents.summarizer.agent import SummarizerAgent
 from agents.summarizer.provider import SummarizerLLM
 from engine.validation.validator import ElectricalValidator
+
+EVENT_MEASURED_PRIOR_LOADED = "MEASURED_PRIOR_LOADED"
 
 
 class EndToEndRunner:
@@ -57,11 +61,33 @@ class EndToEndRunner:
         pcoder_llm: PCoderLLM | None = None,
         summarizer_llm: SummarizerLLM | None = None,
         executor: CodeExecutor | None = None,
+        measured_dataset: Path | str | None = None,
+        measured_manifest: Path | str | None = None,
     ) -> None:
         self.runs_dir = runs_dir
         self.run_id = run_id or uuid4().hex
         self.models_config_path = models_config_path
         self.optimization_config_path = optimization_config_path
+        self.measured_dataset = measured_dataset
+        self.measured_manifest = measured_manifest
+        self.measured_prior: str | None = None
+        self._measured_prior_meta: dict[str, object] | None = None
+        if measured_dataset is not None or measured_manifest is not None:
+            if measured_dataset is None or measured_manifest is None:
+                raise ValueError(
+                    "measured_dataset and measured_manifest must both be set"
+                )
+            prior_text, features, manifest = build_measured_prior(
+                measured_dataset, measured_manifest
+            )
+            self.measured_prior = prior_text
+            self._measured_prior_meta = {
+                "dataset_id": manifest.dataset_id,
+                "feature_version": features.feature_version,
+                "prior_hash": prior_hash(prior_text),
+                "n_samples_train": features.n_samples,
+                "source_csv": manifest.source_csv,
+            }
         self.requirements = RequirementsAgent(
             llm=requirements_llm,
             communicator=communicator_llm,
@@ -124,6 +150,7 @@ class EndToEndRunner:
     ) -> EndToEndResult:
         if not messages:
             raise ValueError("EndToEndRunner.run requires at least one user message")
+        self._record_measured_prior()
         latest: RequirementsAgentResult | None = None
         for message in messages:
             latest = self.process_requirements(message)
@@ -164,6 +191,7 @@ class EndToEndRunner:
             )
 
         spec = requirements_result.spec
+        self._record_measured_prior()
         feasibility = self.feasibility.check(spec, objective)
         if not feasibility.feasible:
             return EndToEndResult(
@@ -180,7 +208,8 @@ class EndToEndRunner:
             )
 
         programmer_result = self.programmer.generate(
-            requirements_result=requirements_result
+            requirements_result=requirements_result,
+            measured_prior=self.measured_prior,
         )
         if programmer_result.status != "generated":
             return EndToEndResult(
@@ -233,6 +262,7 @@ class EndToEndRunner:
             designer_result,
             config=cfg,
             objective=objective,
+            measured_prior=self.measured_prior,
         )
         if optimization_result.status == "failed":
             return EndToEndResult(
@@ -275,6 +305,17 @@ class EndToEndRunner:
             finalization_result=finalization_result,
             error_reason=finalization_result.error_reason
             or selection_result.error_reason,
+        )
+
+    def _record_measured_prior(self) -> None:
+        if self._measured_prior_meta is None:
+            return
+        append_history(
+            self.runs_dir,
+            self.run_id,
+            EVENT_MEASURED_PRIOR_LOADED,
+            dict(self._measured_prior_meta),
+            revision_number=0,
         )
 
 

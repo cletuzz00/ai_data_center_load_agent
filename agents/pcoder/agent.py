@@ -61,6 +61,7 @@ class PCoderAgent:
         self.provider = provider or cfg.provider
         self.model_name = model_name or cfg.model
         self.max_source_chars = max_source_chars
+        self.measured_prior: str | None = None
 
     def generate_improved_code(
         self,
@@ -73,6 +74,7 @@ class PCoderAgent:
         source_strategy: SourceStrategy = "baseline",
         programmer_generation_id: str | None = None,
         analysis_source_candidate_id: str | None = None,
+        measured_prior: str | None = None,
     ) -> PCoderResult:
         generation_id = f"pcoder_{uuid4().hex[:12]}"
         now = utc_now()
@@ -182,11 +184,13 @@ class PCoderAgent:
         analysis_for_prompt = analysis.model_copy(
             update={"improvement_actions": kept_actions}
         )
+        prior = measured_prior if measured_prior is not None else self.measured_prior
         prompt = build_pcoder_prompt(
             spec,
             source_candidate,
             analysis_for_prompt,
             max_source_chars=self.max_source_chars,
+            measured_prior=prior,
         )
         p_hash = prompt_hash(prompt)
         append_history(
