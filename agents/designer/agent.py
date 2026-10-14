@@ -12,6 +12,7 @@ from agents.designer.normalize import remap_bounds_categories_in_plan
 from agents.designer.paths import UnsafeDesignerPathError, safe_relative_path
 from agents.designer.prompt_builder import build_designer_prompt
 from agents.designer.provider import DesignerLLM, load_designer_model_config
+from agents.designer.suite_checks import validate_suite_contract
 from shared.llm.factory import build_designer_llm
 from agents.designer.storage import next_design_id, write_design_artifacts
 from agents.programmer.contracts import REQUIRED_ENTRYPOINT
@@ -173,6 +174,7 @@ class DesignerAgent:
 
         errors = _validate_generated_files(generation.files, design_id)
         errors.extend(_validate_required_coverage(plan, generation.files))
+        errors.extend(validate_suite_contract(generation.files))
         suite_text = "\n".join(item.content for item in generation.files)
         if REQUIRED_ENTRYPOINT not in suite_text:
             errors.append("generated tests do not reference generate_load_profile")

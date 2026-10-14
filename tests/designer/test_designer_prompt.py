@@ -51,3 +51,6 @@ def test_f_same_inputs_same_prompt() -> None:
     assert "tests/test_unit.py" in first
     assert "syntax" in first
     assert "unit" in first
+    assert "DataCenterSpec.model_validate_json" in first
+    assert "never pass a dict" in first.lower() or "NEVER" in first
+    assert "data_center_spec.model_copy" in first

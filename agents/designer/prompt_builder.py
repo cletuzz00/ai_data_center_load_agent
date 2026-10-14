@@ -49,7 +49,9 @@ def build_designer_prompt(
         "### BASELINE.PY\n" + baseline_source,
         "### REQUIRED TEST FILES\n" + "\n".join(f"- {name}" for name in REQUIRED_TEST_FILES),
         "### TEST OUTPUT CONTRACT\n"
-        "Write pytest files that load spec.json. Do not hard-code conflicting values.",
+        "Write pytest files that load spec.json into DataCenterSpec via "
+        "model_validate_json. Call generate_load_profile(data_center_spec) only — "
+        "never pass a dict. Do not hard-code conflicting values.",
     ]
     if prior_errors:
         bullet_list = "\n".join(f"- {error}" for error in prior_errors)

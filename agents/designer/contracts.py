@@ -8,7 +8,7 @@ from agents.programmer.contracts import (
     REQUIRED_ENTRYPOINT,
 )
 
-PROMPT_VERSION = "designer_v3"
+PROMPT_VERSION = "designer_v4"
 
 REQUIRED_CATEGORIES = (
     "syntax",
@@ -55,6 +55,14 @@ Workload types: training, inference, mixed, synthetic each produce a valid profi
 
 Use the actual DataCenterSpec values. Do not hard-code a different PUE.
 Use pytest and numpy.testing.allclose for floating-point checks.
+
+CRITICAL — spec typing:
+- tests/conftest.py MUST define @pytest.fixture data_center_spec -> DataCenterSpec
+- Build it with DataCenterSpec.model_validate_json(spec.json text), never json.loads alone
+- Call {REQUIRED_ENTRYPOINT}(data_center_spec), NEVER a dict
+- Do not use spec.copy(); use data_center_spec.model_copy(update={{...}}) when mutating
+- baseline.py uses attribute access (spec.gpu_idle_w); dict fixtures will fail hard
+
 You (the Designer) must not execute the baseline while designing.
 The CodeExecutor will run these tests against baseline.py; tests MUST import and
 call {REQUIRED_ENTRYPOINT} where the category requires it (unit, interface,

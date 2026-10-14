@@ -282,6 +282,61 @@ def test_k_provenance(tmp_path: Path) -> None:
     assert result.spec_hash == spec_hash(spec)
     assert result.baseline_generation_id == "generation_001"
     assert result.design_id == "design_001"
-    assert result.prompt_version == "designer_v3"
+    assert result.prompt_version == "designer_v4"
     assert result.model_provider == "mock"
     assert result.model_name == "configurable-model-name"
+
+
+def test_h5_rejects_dict_based_spec_fixture(tmp_path: Path) -> None:
+    from agents.designer.providers.mock import default_files, default_test_plan
+
+    spec = ready_spec()
+    digest = spec_hash(spec)
+    bad_conftest = GeneratedTestFile(
+        relative_path="tests/conftest.py",
+        content=(
+            "import json\n"
+            "from pathlib import Path\n"
+            "import pytest\n"
+            "SPEC_PATH = Path(__file__).resolve().parents[1] / 'spec.json'\n"
+            "@pytest.fixture\n"
+            "def spec():\n"
+            "    return json.loads(SPEC_PATH.read_text(encoding='utf-8'))\n"
+            "@pytest.fixture\n"
+            "def generate_load_profile():\n"
+            "    def _fn(s):\n"
+            "        return None\n"
+            "    return _fn\n"
+        ),
+    )
+    files = [bad_conftest] + [
+        f for f in default_files() if f.relative_path != "tests/conftest.py"
+    ]
+    # Point unit test at dict fixture like the failing LLM suite.
+    files = [
+        (
+            GeneratedTestFile(
+                relative_path=f.relative_path,
+                content=f.content.replace(
+                    "generate_load_profile(data_center_spec)",
+                    "generate_load_profile(spec)",
+                ).replace("data_center_spec,", "spec,"),
+            )
+            if f.relative_path.startswith("tests/test_")
+            else f
+        )
+        for f in files
+    ]
+    generation = DesignerGeneration(
+        test_plan=default_test_plan("generation_001", digest),
+        files=files,
+    )
+    llm = MockDesignerLLM(generation=generation)
+    result = DesignerAgent(llm=llm, runs_dir=str(tmp_path), run_id="case-h5").design(
+        spec,
+        generated_programmer(spec),
+        "def generate_load_profile(spec):\n    return None\n",
+    )
+    assert result.status == "design_failed"
+    assert llm.calls == 3
+    assert any("DataCenterSpec" in w or "data_center_spec" in w for w in result.warnings)

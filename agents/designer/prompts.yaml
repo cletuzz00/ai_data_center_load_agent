@@ -92,8 +92,18 @@ system_instructions: |
     pandas is injected by conftest.
   - Prefer: `assert isinstance(profile, pd.DataFrame)` only after importing pandas.
   - Each test file must be independently importable and executable by pytest.
-  - conftest.py should expose fixtures that load workspace/spec.json and
+  - conftest.py MUST expose fixtures that load workspace/spec.json and
     workspace/baseline.py via importlib (Path(__file__).resolve().parents[1]).
+  - REQUIRED conftest fixture:
+      from agents.requirements.schema import DataCenterSpec
+      @pytest.fixture
+      def data_center_spec() -> DataCenterSpec:
+          return DataCenterSpec.model_validate_json(SPEC_PATH.read_text(encoding="utf-8"))
+  - NEVER return a plain dict from json.loads/json.load as the spec fixture.
+  - Tests MUST call generate_load_profile(data_center_spec), not generate_load_profile(spec)
+    when spec is a dict. baseline.py uses attribute access (spec.gpu_idle_w).
+  - To vary seed/workload: data_center_spec.model_copy(update={"random_seed": 42})
+    — never spec.copy() on a dict.
   - test_syntax.py: ast.parse baseline.py source; importlib load must succeed;
     generate_load_profile must be a callable.
   - test_unit.py: call generate_load_profile(data_center_spec); assert a
