@@ -47,6 +47,47 @@ def test_normalize_files_dict_map() -> None:
     assert "assert True" in generation.files[0].content
 
 
+def test_normalize_remaps_bounds_mistagged_as_output_contract() -> None:
+    payload = {
+        "test_plan": {
+            "baseline_generation_id": "generation_001",
+            "spec_hash": "abc",
+            "tests": [
+                {
+                    "id": "tc-output_contract-1",
+                    "name": "time_seconds_monotonic",
+                    "category": "output_contract",
+                    "purpose": "time_seconds column is monotonic",
+                    "expected_behavior": "monotonic increasing time_seconds",
+                    "blocking": True,
+                },
+                {
+                    "id": "tc-output_contract-2",
+                    "name": "utilization_bounds",
+                    "category": "output_contract",
+                    "purpose": "gpu_utilization values are within [0, 1]",
+                    "expected_behavior": "0 <= gpu_utilization <= 1",
+                    "blocking": True,
+                },
+                {
+                    "id": "tc-output_contract-3",
+                    "name": "gpu_power_bounds",
+                    "category": "output_contract",
+                    "purpose": "gpu_power_w values are within [gpu_idle_w, gpu_max_w]",
+                    "expected_behavior": "gpu_idle_w <= gpu_power_w <= gpu_max_w",
+                    "blocking": True,
+                },
+            ],
+        },
+        "files": [],
+    }
+    generation = DesignerGeneration.model_validate(normalize_designer_payload(payload))
+    by_name = {case.name: case.category for case in generation.test_plan.tests}
+    assert by_name["time_seconds_monotonic"] == "output_contract"
+    assert by_name["utilization_bounds"] == "bounds"
+    assert by_name["gpu_power_bounds"] == "bounds"
+
+
 def test_designer_provider_accepts_category_map() -> None:
     class _FakeClient:
         def complete(self, prompt: str) -> str:

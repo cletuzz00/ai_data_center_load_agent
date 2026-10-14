@@ -95,6 +95,7 @@ def test_d_invalid_generated_syntax(tmp_path: Path) -> None:
     agent = DesignerAgent(llm=llm, runs_dir=str(tmp_path), run_id="case-d")
     result = agent.design(spec, generated_programmer(spec), "def generate_load_profile(spec):\n    return None\n")
     assert result.status == "design_failed"
+    assert llm.calls == 3
     assert not (tmp_path / "case-d" / "designer" / "latest.json").exists()
 
 
@@ -108,6 +109,7 @@ def test_e_path_traversal_from_llm(tmp_path: Path) -> None:
     agent = DesignerAgent(llm=llm, runs_dir=str(tmp_path), run_id="case-e")
     result = agent.design(spec, generated_programmer(spec), "def generate_load_profile(spec):\n    return None\n")
     assert result.status == "design_failed"
+    assert llm.calls == 3
     assert not (tmp_path / "some_file.py").exists()
 
 
@@ -161,16 +163,86 @@ def test_h2_missing_syntax_unit_files_fails(tmp_path: Path) -> None:
         }
     )
     generation = DesignerGeneration(test_plan=plan, files=incomplete)
+    llm = MockDesignerLLM(generation=generation)
     result = DesignerAgent(
-        llm=MockDesignerLLM(generation=generation),
+        llm=llm,
         runs_dir=str(tmp_path),
         run_id="case-h2",
     ).design(spec, generated_programmer(spec), "def generate_load_profile(spec):\n    return None\n")
     assert result.status == "design_failed"
+    assert llm.calls == 3
     assert any("test_syntax.py" in w for w in result.warnings)
     assert any("test_unit.py" in w for w in result.warnings)
     assert any("missing required test category: syntax" in w for w in result.warnings)
     assert any("missing required test category: unit" in w for w in result.warnings)
+
+
+def test_h3_retry_with_feedback_then_succeeds(tmp_path: Path) -> None:
+    from agents.designer.providers.mock import default_files
+
+    spec = ready_spec()
+    digest = spec_hash(spec)
+    incomplete_plan = default_test_plan("generation_001", digest).model_copy(
+        update={
+            "tests": [
+                case
+                for case in default_test_plan("generation_001", digest).tests
+                if case.category != "bounds"
+            ]
+        }
+    )
+    bad = DesignerGeneration(test_plan=incomplete_plan, files=default_files())
+    good = DesignerGeneration(
+        test_plan=default_test_plan("generation_001", digest),
+        files=default_files(),
+    )
+    llm = MockDesignerLLM(canned=[bad, good])
+    agent = DesignerAgent(llm=llm, runs_dir=str(tmp_path), run_id="case-h3")
+    result = agent.design(
+        spec,
+        generated_programmer(spec),
+        "def generate_load_profile(spec):\n    return None\n",
+    )
+    assert result.status == "designed"
+    assert result.design_id == "design_002"
+    assert llm.calls == 2
+    assert "PREVIOUS DESIGN FAILURES" in llm.prompts[1]
+    assert any("bounds" in err for err in llm.prompts[1].splitlines())
+
+
+def test_h4_remaps_bounds_category_without_retry(tmp_path: Path) -> None:
+    from agents.designer.models import TestCase
+    from agents.designer.providers.mock import default_files
+
+    spec = ready_spec()
+    digest = spec_hash(spec)
+    plan = default_test_plan("generation_001", digest)
+    tests = [
+        case
+        if case.category != "bounds"
+        else TestCase(
+            id="tc-output_contract-bounds",
+            name="utilization_bounds",
+            category="output_contract",
+            purpose="gpu_utilization values are within [0, 1]",
+            expected_behavior="0 <= gpu_utilization <= 1",
+            source_requirement="gpu_idle_w",
+        )
+        for case in plan.tests
+    ]
+    generation = DesignerGeneration(
+        test_plan=plan.model_copy(update={"tests": tests}),
+        files=default_files(),
+    )
+    llm = MockDesignerLLM(generation=generation)
+    result = DesignerAgent(llm=llm, runs_dir=str(tmp_path), run_id="case-h4").design(
+        spec,
+        generated_programmer(spec),
+        "def generate_load_profile(spec):\n    return None\n",
+    )
+    assert result.status == "designed"
+    assert llm.calls == 1
+    assert "bounds" in {case.category for case in result.test_plan.tests}
 
 
 def test_i_provider_independence(tmp_path: Path) -> None:

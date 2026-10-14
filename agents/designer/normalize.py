@@ -2,14 +2,28 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, get_args
 
-from agents.designer.models import TestCategory
+from agents.designer.models import TestCategory, TestPlan
 
 _ALLOWED_CATEGORIES = frozenset(get_args(TestCategory))
 
 # Category keys models often emit as free-text fields instead of a tests[].
 _CATEGORY_KEYS = _ALLOWED_CATEGORIES
+
+_BOUNDS_HINT = re.compile(
+    r"("
+    r"bound"
+    r"|gpu_utilization"
+    r"|gpu_power"
+    r"|gpu_idle"
+    r"|gpu_max"
+    r"|0\s*<=\s*.*util"
+    r"|util\w*\s*(in|within)\s*\[?\s*0"
+    r")",
+    re.IGNORECASE,
+)
 
 
 def normalize_designer_payload(payload: dict[str, Any]) -> dict[str, Any]:
@@ -32,6 +46,25 @@ def normalize_designer_payload(payload: dict[str, Any]) -> dict[str, Any]:
             for path, content in files.items()
         ]
     return out
+
+
+def remap_bounds_categories_in_plan(plan: TestPlan) -> TestPlan:
+    """Reclassify bounds-like tests mistagged as output_contract."""
+    if not plan.tests:
+        return plan
+    remapped = []
+    changed = False
+    for case in plan.tests:
+        if case.category == "output_contract" and _looks_like_bounds_text(
+            case.id, case.name, case.purpose, case.expected_behavior
+        ):
+            remapped.append(case.model_copy(update={"category": "bounds"}))
+            changed = True
+        else:
+            remapped.append(case)
+    if not changed:
+        return plan
+    return plan.model_copy(update={"tests": remapped})
 
 
 def _normalize_test_plan(plan: dict[str, Any]) -> dict[str, Any]:
@@ -60,6 +93,10 @@ def _normalize_test_plan(plan: dict[str, Any]) -> dict[str, Any]:
         if coerced:
             normalized["tests"] = coerced
 
+    raw_tests = normalized.get("tests")
+    if isinstance(raw_tests, list):
+        normalized["tests"] = [_remap_bounds_test_dict(item) for item in raw_tests]
+
     if not normalized.get("baseline_generation_id"):
         normalized["baseline_generation_id"] = "pending"
     if not normalized.get("spec_hash"):
@@ -67,3 +104,26 @@ def _normalize_test_plan(plan: dict[str, Any]) -> dict[str, Any]:
     if "tests" not in normalized or not isinstance(normalized["tests"], list):
         normalized["tests"] = []
     return normalized
+
+
+def _remap_bounds_test_dict(item: Any) -> Any:
+    if not isinstance(item, dict):
+        return item
+    category = item.get("category")
+    if category != "output_contract":
+        return item
+    if not _looks_like_bounds_text(
+        item.get("id"),
+        item.get("name"),
+        item.get("purpose"),
+        item.get("expected_behavior"),
+    ):
+        return item
+    out = dict(item)
+    out["category"] = "bounds"
+    return out
+
+
+def _looks_like_bounds_text(*parts: Any) -> bool:
+    text = " ".join(str(part) for part in parts if part is not None)
+    return bool(_BOUNDS_HINT.search(text))

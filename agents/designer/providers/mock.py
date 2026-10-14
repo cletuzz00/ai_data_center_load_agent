@@ -264,14 +264,24 @@ def default_files() -> list[GeneratedTestFile]:
 
 
 class MockDesignerLLM:
-    def __init__(self, generation: DesignerGeneration | None = None) -> None:
+    def __init__(
+        self,
+        generation: DesignerGeneration | None = None,
+        *,
+        canned: list[DesignerGeneration] | None = None,
+    ) -> None:
         self.calls = 0
         self.prompts: list[str] = []
         self._generation = generation
+        self._canned = list(canned) if canned is not None else None
 
     def design_tests(self, prompt: str) -> DesignerGeneration:
         self.calls += 1
         self.prompts.append(prompt)
+        if self._canned is not None:
+            if not self._canned:
+                raise RuntimeError("MockDesignerLLM canned list exhausted")
+            return self._canned.pop(0)
         if self._generation is not None:
             return self._generation
         return DesignerGeneration(

@@ -29,6 +29,7 @@ def build_designer_prompt(
     *,
     prompt_version: str = PROMPT_VERSION,
     templates: dict[str, str] | None = None,
+    prior_errors: list[str] | None = None,
 ) -> str:
     prompts = templates or load_prompt_templates()
     metadata = {
@@ -50,4 +51,11 @@ def build_designer_prompt(
         "### TEST OUTPUT CONTRACT\n"
         "Write pytest files that load spec.json. Do not hard-code conflicting values.",
     ]
+    if prior_errors:
+        bullet_list = "\n".join(f"- {error}" for error in prior_errors)
+        sections.append(
+            "### PREVIOUS DESIGN FAILURES\n"
+            "The previous design attempt failed validation. Fix every issue below.\n"
+            f"{bullet_list}"
+        )
     return "\n\n".join(sections)

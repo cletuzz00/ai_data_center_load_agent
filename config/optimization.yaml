@@ -5,7 +5,7 @@
 max_iterations: 3
 strategy: iterative
 judge_policy: valid_candidates_only
-stop_when_valid: false
+stop_when_valid: true
 stop_when_no_change_needed: true
 stop_on_repeated_candidate: true
 max_consecutive_failures: 3

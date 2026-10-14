@@ -9,7 +9,11 @@ from agents.analyzer.providers.mock import MockAnalyzerLLM
 from engine.executor.executor import CodeExecutor
 from agents.judge.agent import JudgeAgent
 from agents.judge.providers.mock import MockJudgeLLM
-from engine.optimization.evaluation import CandidateEvaluator, synthetic_judge_assessment
+from engine.optimization.evaluation import (
+    CandidateEvaluator,
+    synthetic_analysis_result,
+    synthetic_judge_assessment,
+)
 from agents.pcoder.hashing import sha256_text
 from tests.executor.helpers import (
     fixture_source,
@@ -19,7 +23,7 @@ from tests.executor.helpers import (
 from tests.executor.helpers import make_designer as make_executor_designer
 from tests.executor.helpers import make_programmer as make_executor_programmer
 from tests.executor.helpers import ready_spec
-from tests.judge_agent.helpers import make_electrical, make_execution
+from tests.judge_agent.helpers import capacity_violation, make_electrical, make_execution
 from tests.optimization_orchestrator.helpers import (
     ExecutionScript,
     ScriptedExecutor,
@@ -180,6 +184,56 @@ def test_judge_disabled_skips_llm(tmp_path: Path) -> None:
     assert judge.model_name == "hard-gates-only"
     assert evaluation.analysis_result is not None
     assert evaluation.analysis_result.status == "completed"
+
+
+def test_analyzer_failure_uses_deterministic_completed_fallback(tmp_path: Path) -> None:
+    spec = make_spec()
+    evaluator = _evaluator(
+        tmp_path,
+        executor=ScriptedExecutor(),
+        validator=ScriptedValidator(default=capacity_failure()),
+        analyzer_llm=MockAnalyzerLLM(raise_error=RuntimeError("analyzer offline")),
+    )
+    evaluation = evaluator.evaluate(
+        spec=spec,
+        baseline=make_baseline(spec, run_id="eval-run"),
+        designer_result=make_designer(spec, run_id="eval-run"),
+        candidate_id="candidate_001",
+        candidate_source=variant_source("fallback"),
+        iteration=0,
+    )
+    analysis = evaluation.analysis_result
+    assert analysis is not None
+    assert analysis.status == "completed"
+    assert analysis.model_provider == "deterministic"
+    assert analysis.recommended_next_action == "repair_candidate"
+    assert analysis.root_causes
+    assert analysis.improvement_actions
+    assert any("deterministic fallback" in w for w in evaluation.warnings)
+    assert evaluation.evaluation_status == "completed"
+
+
+def test_synthetic_analysis_result_seeds_from_hard_gates() -> None:
+    spec = make_spec()
+    execution = make_execution(spec, status="success")
+    electrical = make_electrical(spec, passed=False, violations=[capacity_violation()])
+    judge = synthetic_judge_assessment(execution, electrical)
+    analysis = synthetic_analysis_result(
+        execution=execution,
+        electrical=electrical,
+        judge_assessment=judge,
+        candidate_id="baseline",
+        candidate_source="def generate_load_profile(spec):\n    return None\n",
+        reason="analyzer offline",
+    )
+    assert analysis.status == "completed"
+    assert analysis.candidate_state == "electrical_failure"
+    assert analysis.recommended_next_action == "repair_candidate"
+    assert any(
+        "SITE_CAPACITY_EXCEEDED" in code
+        for rc in analysis.root_causes
+        for code in rc.related_violation_codes
+    )
 
 
 def test_synthetic_assessment_follows_hard_gates() -> None:

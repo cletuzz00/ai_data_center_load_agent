@@ -352,13 +352,14 @@ def test_j2_judge_disabled_uses_deterministic_assessment(tmp_path: Path) -> None
     assert result.stop_reason == "NO_CHANGE_NEEDED"
 
 
-# --- TEST K - Analyzer failure ---
-def test_k_analyzer_failure_blocks_pcoder(tmp_path: Path) -> None:
+# --- TEST K - Analyzer failure falls back so PCoder can continue ---
+def test_k_analyzer_failure_uses_deterministic_fallback(tmp_path: Path) -> None:
     spec = make_spec()
     harness = make_harness(
         tmp_path,
         validator=ScriptedValidator(default=capacity_failure()),
         analyzer_llm=MockAnalyzerLLM(raise_error=RuntimeError("analyzer offline")),
+        pcoder_llm=SequencePCoderLLM([generation("K1"), generation("K2")]),
     )
     result = harness.orchestrator.run(
         spec,
@@ -368,11 +369,13 @@ def test_k_analyzer_failure_blocks_pcoder(tmp_path: Path) -> None:
     )
     analysis = result.evaluations[0].analysis_result
     assert analysis is not None
-    assert analysis.status == "analysis_error"
-    assert result.evaluations[0].evaluation_status == "analysis_failed"
-    assert result.stop_reason == "ANALYZER_FAILED"
-    assert harness.pcoder_llm.calls == 0
-    assert result.generated_candidate_ids == []
+    assert analysis.status == "completed"
+    assert analysis.model_provider == "deterministic"
+    assert any("deterministic fallback" in w for w in result.evaluations[0].warnings)
+    assert result.evaluations[0].evaluation_status == "completed"
+    assert harness.pcoder_llm.calls >= 1
+    assert result.generated_candidate_ids
+    assert result.stop_reason in {"MAX_ITERATIONS", "TOO_MANY_CONSECUTIVE_FAILURES", "REPEATED_CANDIDATE"}
 
 
 # --- TEST L - provenance mismatch ---

@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from agents.designer.contracts import PROMPT_VERSION, REQUIRED_CATEGORIES, REQUIRED_TEST_FILES
 from agents.designer.models import DesignerResult, GeneratedTestFile, TestPlan
+from agents.designer.normalize import remap_bounds_categories_in_plan
 from agents.designer.paths import UnsafeDesignerPathError, safe_relative_path
 from agents.designer.prompt_builder import build_designer_prompt
 from agents.designer.provider import DesignerLLM, load_designer_model_config
@@ -27,6 +28,9 @@ EVENT_TEST_FILES_GENERATED = "TEST_FILES_GENERATED"
 EVENT_TEST_SYNTAX_VALIDATED = "TEST_SYNTAX_VALIDATED"
 EVENT_DESIGN_ARTIFACTS_SAVED = "DESIGN_ARTIFACTS_SAVED"
 EVENT_DESIGNER_FAILED = "DESIGNER_FAILED"
+EVENT_DESIGNER_RETRY = "DESIGNER_RETRY"
+
+DEFAULT_MAX_DESIGN_ATTEMPTS = 3
 
 
 class DesignerAgent:
@@ -39,6 +43,7 @@ class DesignerAgent:
         model_name: str | None = None,
         provider: str | None = None,
         models_config_path: Path | str | None = None,
+        max_design_attempts: int = DEFAULT_MAX_DESIGN_ATTEMPTS,
     ) -> None:
         config = load_designer_model_config(models_config_path)
         self.provider = provider or config["provider"]
@@ -46,6 +51,9 @@ class DesignerAgent:
         self.llm = llm or build_designer_llm(models_config_path)
         self.runs_dir = runs_dir
         self.run_id = run_id or uuid4().hex
+        if max_design_attempts < 1:
+            raise ValueError("max_design_attempts must be >= 1")
+        self.max_design_attempts = max_design_attempts
 
     def design(
         self,
@@ -65,6 +73,61 @@ class DesignerAgent:
         assert spec is not None
         digest = spec_hash(spec)
         revision = int(programmer_result.generation_metadata.get("spec_revision", 0))
+        prior_errors: list[str] = []
+        last_failed: DesignerResult | None = None
+
+        for attempt in range(1, self.max_design_attempts + 1):
+            if attempt > 1:
+                design_id = next_design_id(self.runs_dir, self.run_id)
+                append_history(
+                    self.runs_dir,
+                    self.run_id,
+                    EVENT_DESIGNER_RETRY,
+                    {
+                        "design_id": design_id,
+                        "attempt": attempt,
+                        "prior_errors": list(prior_errors),
+                    },
+                    revision,
+                )
+
+            result = self._design_once(
+                spec=spec,
+                programmer_result=programmer_result,
+                baseline_source=baseline_source,
+                design_id=design_id,
+                digest=digest,
+                revision=revision,
+                prior_errors=prior_errors or None,
+            )
+            if result.status == "designed":
+                return result
+
+            last_failed = result
+            prior_errors = [
+                warning
+                for warning in result.warnings
+                if warning.startswith("missing ")
+                or warning.startswith("invalid ")
+                or warning.startswith("generated tests")
+                or "UnsafeDesignerPathError" in warning
+                or "path" in warning.lower()
+            ] or list(result.warnings)
+
+        assert last_failed is not None
+        return last_failed
+
+    def _design_once(
+        self,
+        *,
+        spec: DataCenterSpec,
+        programmer_result: ProgrammerResult,
+        baseline_source: str,
+        design_id: str,
+        digest: str,
+        revision: int,
+        prior_errors: list[str] | None,
+    ) -> DesignerResult:
         append_history(
             self.runs_dir,
             self.run_id,
@@ -77,7 +140,12 @@ class DesignerAgent:
             revision,
         )
 
-        prompt = build_designer_prompt(spec, programmer_result, baseline_source)
+        prompt = build_designer_prompt(
+            spec,
+            programmer_result,
+            baseline_source,
+            prior_errors=prior_errors,
+        )
         append_history(
             self.runs_dir,
             self.run_id,
@@ -87,11 +155,13 @@ class DesignerAgent:
         )
 
         generation = self.llm.design_tests(prompt)
-        plan = generation.test_plan.model_copy(
-            update={
-                "baseline_generation_id": programmer_result.generation_id,
-                "spec_hash": digest,
-            }
+        plan = remap_bounds_categories_in_plan(
+            generation.test_plan.model_copy(
+                update={
+                    "baseline_generation_id": programmer_result.generation_id,
+                    "spec_hash": digest,
+                }
+            )
         )
         append_history(
             self.runs_dir,

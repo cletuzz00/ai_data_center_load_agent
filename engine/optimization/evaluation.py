@@ -10,7 +10,14 @@ import time
 from uuid import uuid4
 
 from agents.analyzer.agent import AnalyzerAgent
-from agents.analyzer.models import AnalysisResult
+from agents.analyzer.candidate_state import compute_candidate_state, seed_recommended_next_action
+from agents.analyzer.models import (
+    PROMPT_VERSION as ANALYZER_PROMPT_VERSION,
+    AnalysisResult,
+    EvidenceSummary,
+    ImprovementAction,
+    RootCause,
+)
 from agents.designer.models import DesignerResult
 from engine.executor.executor import CodeExecutor
 from engine.executor.models import ExecutionResult
@@ -34,6 +41,8 @@ from engine.validation.validator import ElectricalValidator
 
 SYNTHETIC_JUDGE_PROVIDER = "deterministic"
 SYNTHETIC_JUDGE_MODEL = "hard-gates-only"
+SYNTHETIC_ANALYZER_PROVIDER = "deterministic"
+SYNTHETIC_ANALYZER_MODEL = "hard-gates-fallback"
 
 
 class CandidateEvaluator:
@@ -249,8 +258,9 @@ class CandidateEvaluator:
         if assessment is None:
             assessment = synthetic_judge_assessment(execution, electrical)
             warnings.append("analyzer used deterministic hard-gate assessment")
+        analysis: AnalysisResult | None = None
         try:
-            return self.analyzer.analyze(
+            analysis = self.analyzer.analyze(
                 spec,
                 baseline,
                 designer_result,
@@ -260,9 +270,27 @@ class CandidateEvaluator:
                 candidate_source=candidate_source,
                 candidate_id=candidate_id,
             )
-        except Exception as exc:  # noqa: BLE001 - PCoder must not see bad analysis
+        except Exception as exc:  # noqa: BLE001 - fall back so PCoder can continue
             warnings.append(f"analyzer raised: {exc}")
-            return None
+            analysis = None
+
+        if analysis is not None and analysis.status == "completed":
+            return analysis
+
+        reason = (
+            analysis.error_reason
+            if analysis is not None and analysis.error_reason
+            else "analyzer unavailable or returned non-completed status"
+        )
+        warnings.append("analyzer used deterministic fallback")
+        return synthetic_analysis_result(
+            execution=execution,
+            electrical=electrical,
+            judge_assessment=assessment,
+            candidate_id=candidate_id,
+            candidate_source=candidate_source,
+            reason=reason,
+        )
 
 
 def _should_run_judge(policy: JudgePolicy, hard_gate_ok: bool) -> bool:
@@ -271,6 +299,160 @@ def _should_run_judge(policy: JudgePolicy, hard_gate_ok: bool) -> bool:
     if policy == "always":
         return True
     return hard_gate_ok
+
+
+def synthetic_analysis_result(
+    *,
+    execution: ExecutionResult,
+    electrical: ElectricalValidationResult,
+    judge_assessment: JudgeAssessment,
+    candidate_id: str,
+    candidate_source: str,
+    reason: str,
+) -> AnalysisResult:
+    """Completed deterministic analysis so optimization can continue without LLM Analyzer."""
+    state = compute_candidate_state(execution, electrical, judge_assessment)
+    next_action = seed_recommended_next_action(state)
+    codes = [v.code for v in electrical.blocking_violations]
+    root_causes: list[RootCause] = []
+    actions: list[ImprovementAction] = []
+    if execution.status == "tests_failed":
+        root_causes.append(
+            RootCause(
+                id="RC_TESTS",
+                category="testing",
+                severity="high",
+                description="Designer/pytest suite failed for this candidate",
+                evidence=[f"execution.status={execution.status}"],
+                related_test_failures=[
+                    f"tests_failed={execution.tests_failed}",
+                ],
+            )
+        )
+        actions.append(
+            ImprovementAction(
+                id="IA_TESTS",
+                priority=1,
+                category="testing",
+                description="Repair code so the Layer-1 pytest suite passes",
+                rationale="Hard gates require tests to pass",
+                addresses_root_causes=["RC_TESTS"],
+                expected_effect="execution.status becomes success",
+                risk="medium",
+                verification=["pytest suite passes"],
+            )
+        )
+    if execution.status in {"program_failed", "timeout", "executor_error"} or (
+        execution.load_profile_path is None
+        and execution.status != "tests_failed"
+    ):
+        root_causes.append(
+            RootCause(
+                id="RC_EXEC",
+                category="runtime",
+                severity="critical",
+                description="Candidate failed to execute or produce a load profile",
+                evidence=[f"execution.status={execution.status}"],
+            )
+        )
+        actions.append(
+            ImprovementAction(
+                id="IA_EXEC",
+                priority=1,
+                category="runtime",
+                description="Fix runtime/entrypoint so generate_load_profile writes a valid profile",
+                rationale="Hard gates require a successful execution artifact",
+                addresses_root_causes=["RC_EXEC"],
+                expected_effect="load_profile.csv is produced",
+                risk="medium",
+                verification=["execution.status success", "load_profile present"],
+            )
+        )
+    for index, code in enumerate(codes, start=1):
+        rc_id = f"RC_ELEC_{index}"
+        root_causes.append(
+            RootCause(
+                id=rc_id,
+                category="capacity" if "CAPACITY" in code else "other",
+                severity="critical",
+                description=f"Electrical blocking violation: {code}",
+                evidence=[f"ElectricalValidationResult:{code}"],
+                related_violation_codes=[code],
+            )
+        )
+        actions.append(
+            ImprovementAction(
+                id=f"IA_ELEC_{index}",
+                priority=index,
+                category="capacity" if "CAPACITY" in code else "other",
+                description=(
+                    "Adjust workload generation so facility demand stays within "
+                    f"site limits while preserving GPU/server/PUE equations ({code})"
+                ),
+                rationale=f"Blocking electrical check failed: {code}",
+                addresses_root_causes=[rc_id],
+                expected_effect=f"{code} no longer blocking",
+                risk="medium",
+                verification=[f"{code} cleared"],
+            )
+        )
+    if not root_causes and next_action != "no_change_needed":
+        root_causes.append(
+            RootCause(
+                id="RC_GENERIC",
+                category="other",
+                severity="medium",
+                description="Candidate needs repair; analyzer LLM unavailable",
+                evidence=[reason],
+            )
+        )
+        actions.append(
+            ImprovementAction(
+                id="IA_GENERIC",
+                priority=1,
+                category="other",
+                description="Improve candidate toward hard-gate compliance",
+                rationale=reason,
+                addresses_root_causes=["RC_GENERIC"],
+                expected_effect="candidate passes execution, tests, and electrical gates",
+                risk="medium",
+                verification=["hard gates pass"],
+            )
+        )
+    return AnalysisResult(
+        run_id=execution.run_id,
+        analysis_id=f"analysis_{uuid4().hex[:12]}",
+        status="completed",
+        candidate_id=candidate_id,
+        spec_hash=execution.spec_hash,
+        execution_id=execution.execution_id,
+        validation_id=electrical.validation_id,
+        judge_id=judge_assessment.judge_id,
+        candidate_state=state,
+        root_causes=root_causes,
+        improvement_actions=actions,
+        evidence_summary=EvidenceSummary(
+            execution_status=execution.status,
+            tests_passed=execution.tests_passed,
+            tests_failed=execution.tests_failed,
+            electrical_passed=bool(electrical.passed),
+            electrical_score=electrical.score,
+            blocking_violation_codes=codes,
+            judge_verdict=judge_assessment.verdict,
+            judge_status=judge_assessment.status,
+        ),
+        recommended_next_action=next_action,
+        model_provider=SYNTHETIC_ANALYZER_PROVIDER,
+        model_name=SYNTHETIC_ANALYZER_MODEL,
+        prompt_version=ANALYZER_PROMPT_VERSION,
+        candidate_source_hash=sha256_text(candidate_source),
+        created_at=utc_now(),
+        post_process_warnings=[f"deterministic analyzer fallback: {reason}"],
+        explanation=(
+            "Deterministic analyzer fallback built from Executor + electrical "
+            f"validation evidence ({reason})."
+        ),
+    )
 
 
 def synthetic_judge_assessment(
