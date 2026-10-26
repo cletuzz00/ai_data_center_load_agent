@@ -284,55 +284,78 @@ class PCoderAgent:
 
         candidate_id = next_candidate_id(self.runs_dir, self.run_id)
         cand_hash = sha256_text(generation.source_code)
-        changes = _map_implemented_changes(
-            generation.implemented_actions,
-            analysis.improvement_actions,
-        )
-        preserved = list(generation.preserved_constraints) or [
-            c.description for c in analysis.constraints_to_preserve
-        ]
-
-        result = PCoderResult(
-            run_id=self.run_id,
-            candidate_id=candidate_id,
-            generation_id=generation_id,
-            status="generated",
-            source_candidate_id=source_candidate_id,
-            source_candidate_hash=source_hash,
-            candidate_hash=cand_hash,
-            spec_hash=digest,
-            analysis_id=analysis.analysis_id,
-            source_code=generation.source_code,
-            changes=changes,
-            preserved_constraints=preserved,
-            warnings=warnings,
-            model_provider=self.provider,
-            model_name=self.model_name,
-            prompt_version=PROMPT_VERSION,
-            prompt_hash=p_hash,
-            generation_attempt=1,
-            source_strategy=source_strategy,
-            created_at=now,
-        )
-        directory = write_candidate_artifacts(
-            self.runs_dir,
-            result,
-            source_before=source_candidate,
-            prompt=prompt,
-        )
-        result = result.model_copy(
-            update={
-                "output_file": str(directory / CANDIDATE_FILENAME),
-                "diff_path": str(directory / DIFF_FILENAME),
-            }
-        )
-        # Re-write result JSON with output paths.
-        write_candidate_artifacts(
-            self.runs_dir,
-            result,
-            source_before=source_candidate,
-            prompt=prompt,
-        )
+        # Post-LLM mapping/packaging must not crash the optimization loop:
+        # turn schema/validation errors into a soft generation_failed so retries continue.
+        try:
+            changes = _map_implemented_changes(
+                generation.implemented_actions,
+                analysis.improvement_actions,
+            )
+            preserved = list(generation.preserved_constraints) or [
+                c.description for c in analysis.constraints_to_preserve
+            ]
+            result = PCoderResult(
+                run_id=self.run_id,
+                candidate_id=candidate_id,
+                generation_id=generation_id,
+                status="generated",
+                source_candidate_id=source_candidate_id,
+                source_candidate_hash=source_hash,
+                candidate_hash=cand_hash,
+                spec_hash=digest,
+                analysis_id=analysis.analysis_id,
+                source_code=generation.source_code,
+                changes=changes,
+                preserved_constraints=preserved,
+                warnings=warnings,
+                model_provider=self.provider,
+                model_name=self.model_name,
+                prompt_version=PROMPT_VERSION,
+                prompt_hash=p_hash,
+                generation_attempt=1,
+                source_strategy=source_strategy,
+                created_at=now,
+            )
+            directory = write_candidate_artifacts(
+                self.runs_dir,
+                result,
+                source_before=source_candidate,
+                prompt=prompt,
+            )
+            result = result.model_copy(
+                update={
+                    "output_file": str(directory / CANDIDATE_FILENAME),
+                    "diff_path": str(directory / DIFF_FILENAME),
+                }
+            )
+            # Re-write result JSON with output paths.
+            write_candidate_artifacts(
+                self.runs_dir,
+                result,
+                source_before=source_candidate,
+                prompt=prompt,
+            )
+        except Exception as exc:  # noqa: BLE001 — keep opt loop alive
+            result = self._failed(
+                generation_id=generation_id,
+                digest=digest,
+                analysis=analysis,
+                source_candidate_id=source_candidate_id,
+                source_hash=source_hash,
+                source_strategy=source_strategy,
+                reason=f"post-generation mapping error: {exc}",
+                created_at=now,
+                prompt_hash=p_hash,
+                warnings=warnings,
+            )
+            append_history(
+                self.runs_dir,
+                self.run_id,
+                EVENT_PCODER_FAILED,
+                {"generation_id": generation_id, "reason": str(exc)},
+                revision_number=0,
+            )
+            return result
         append_history(
             self.runs_dir,
             self.run_id,
