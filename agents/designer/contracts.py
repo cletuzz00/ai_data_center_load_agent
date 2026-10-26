@@ -63,6 +63,10 @@ CRITICAL — spec typing:
 - Do not use spec.copy(); use data_center_spec.model_copy(update={{...}}) when mutating
 - baseline.py uses attribute access (spec.gpu_idle_w); dict fixtures will fail hard
 
+CRITICAL — workspace paths (CodeExecutor):
+- Locate files with Path(__file__).resolve().parents[1] / "baseline.py" (and spec.json)
+- NEVER open("../baseline.py") or other cwd-relative paths; pytest cwd is workspace/
+
 You (the Designer) must not execute the baseline while designing.
 The CodeExecutor will run these tests against baseline.py; tests MUST import and
 call {REQUIRED_ENTRYPOINT} where the category requires it (unit, interface,

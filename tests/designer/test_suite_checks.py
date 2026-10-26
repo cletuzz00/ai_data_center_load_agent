@@ -69,3 +69,20 @@ def test_rejects_dict_literal_call() -> None:
     ]
     errors = validate_suite_contract(files)
     assert any("dict literal" in e for e in errors)
+
+
+def test_rejects_cwd_relative_baseline_open() -> None:
+    files = [
+        GeneratedTestFile(relative_path="tests/conftest.py", content=CONFTEST),
+        GeneratedTestFile(
+            relative_path="tests/test_syntax.py",
+            content=(
+                "def test_baseline_parses():\n"
+                "    with open('../baseline.py', 'r') as file:\n"
+                "        source = file.read()\n"
+                "    assert 'generate_load_profile' in source\n"
+            ),
+        ),
+    ]
+    errors = validate_suite_contract(files)
+    assert any("../baseline.py" in e or "cwd-relative" in e for e in errors)
