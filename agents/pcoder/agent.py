@@ -456,11 +456,14 @@ def _map_implemented_changes(
                 )
             )
             continue
+        locations = (
+            [action.target_location] if action.target_location else []
+        )
         changes.append(
             ImplementedChange(
                 action_id=action.id,
                 description=action.description,
-                affected_locations=[action.target_location],
+                affected_locations=locations,
                 rationale=action.rationale,
                 expected_effect=action.expected_effect,
             )
