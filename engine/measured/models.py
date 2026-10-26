@@ -82,3 +82,50 @@ class RealismScore(_StrictModel):
     candidate_label: str | None = None
     notes: list[str] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class SeriesCompareMetrics(_StrictModel):
+    """Real-series comparison after timestep alignment and peak normalization."""
+
+    n_samples: int
+    normalized_rmse: float | None = None
+    pearson_correlation: float | None = None
+    candidate_peak_mw: float | None = None
+    reference_peak_mw: float | None = None
+    window_start_seconds: float | None = None
+    window_end_seconds: float | None = None
+    excerpt_candidate: list[float] = Field(default_factory=list)
+    excerpt_reference: list[float] = Field(default_factory=list)
+
+
+class MeasuredValidationConfig(_StrictModel):
+    """Thresholds for MeasuredRealismValidator (deterministic)."""
+
+    max_realism_distance: float = 1.5
+    min_pearson_correlation: float = 0.0
+    max_normalized_rmse: float = 1.0
+    absolute_mw_capacity_ratio: float = 2.0
+    enable_absolute_mw_gate: bool = True
+    blocking: bool = True
+    window_seed: int = 0
+    max_excerpt_points: int = 50
+    reference_capacity_mw: float = 29.0
+
+
+class MeasuredValidationResult(_StrictModel):
+    """Deterministic measured-realism outcome for one candidate profile."""
+
+    passed: bool
+    blocking: bool = True
+    code: str = "MEASURED_REALISM_MISMATCH"
+    dataset_id: str | None = None
+    reference_role: DatasetRole | str = "holdout"
+    scale_ratio: float | None = None
+    absolute_mw_gated: bool = False
+    realism_score: RealismScore | None = None
+    series: SeriesCompareMetrics | None = None
+    alignment: dict[str, Any] = Field(default_factory=dict)
+    repair_hints: list[str] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+    message: str = ""
+    candidate_label: str | None = None

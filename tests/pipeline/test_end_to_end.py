@@ -116,7 +116,7 @@ def test_happy_path_writes_final_package(tmp_path: Path) -> None:
         assert (final_dir / "load_profile.csv").exists()
 
 
-def test_measured_prior_injected_into_programmer_prompt(tmp_path: Path) -> None:
+def test_measured_mode_enables_validator_not_prior(tmp_path: Path) -> None:
     import pandas as pd
 
     csv_path = tmp_path / "frontier.csv"
@@ -158,24 +158,21 @@ def test_measured_prior_injected_into_programmer_prompt(tmp_path: Path) -> None:
         measured_dataset=csv_path,
         measured_manifest=manifest_path,
     )
-    assert runner.measured_prior is not None
-    assert "Do not embed" in runner.measured_prior
-    assert "e2e_frontier" in runner.measured_prior
-    # Holdout peaks (20/21) must not appear as the train peak prior.
-    assert "peak (max): 12" in runner.measured_prior or "12" in runner.measured_prior
+    assert runner.measured_validator is not None
+    assert runner.measured_validator.manifest.dataset_id == "e2e_frontier"
     result = runner.run(
         ["Use the complete baseline specification."],
         max_iterations=1,
     )
     assert programmer.calls >= 1
-    assert "### MEASURED WORKLOAD PRIOR (statistics only)" in programmer.prompts[0]
-    assert "Do not embed, copy, interpolate" in programmer.prompts[0]
+    assert "### MEASURED WORKLOAD PRIOR (statistics only)" not in programmer.prompts[0]
     history = (tmp_path / runner.run_id / "requirements_history.jsonl").read_text(
         encoding="utf-8"
     )
-    assert "MEASURED_PRIOR_LOADED" in history
+    assert "MEASURED_VALIDATION_LOADED" in history
+    assert "MEASURED_PRIOR_LOADED" not in history
     assert result.programmer_result is not None
-    assert result.programmer_result.generation_metadata.get("measured_prior") is True
+    assert result.programmer_result.generation_metadata.get("measured_prior") is not True
 
 
 def test_oneshot_pipeline_has_no_finalization(tmp_path: Path) -> None:

@@ -2,12 +2,12 @@
 # strategy: iterative   -> candidate_N is generated from candidate_N-1
 # strategy: independent -> every candidate is generated from baseline source
 # judge_policy: always | valid_candidates_only | disabled
-max_iterations: 3
+max_iterations: 25
 strategy: iterative
 judge_policy: valid_candidates_only
 stop_when_valid: true
 stop_when_no_change_needed: true
-stop_on_repeated_candidate: true
-max_consecutive_failures: 3
+stop_on_repeated_candidate: false
+max_consecutive_failures: 10
 evaluate_baseline: true
 preserve_all_candidates: true

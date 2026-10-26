@@ -57,7 +57,7 @@ def build_pcoder_prompt(
     prompt_version: str = PROMPT_VERSION,
     templates: dict[str, str] | None = None,
     max_source_chars: int = DEFAULT_MAX_SOURCE_CHARS,
-    measured_prior: str | None = None,
+    force_mutation: bool = False,
 ) -> str:
     prompts = templates or load_prompt_templates()
     source_text, truncated = _truncate(source_candidate, max_source_chars)
@@ -133,10 +133,12 @@ def build_pcoder_prompt(
         + ", ".join(REQUIRED_COLUMNS),
         "### EXPECTED STRUCTURED RESPONSE\n" + prompts["expected_response"].strip(),
     ]
-    if measured_prior:
+    if force_mutation:
         sections.insert(
             3,
-            "### MEASURED WORKLOAD PRIOR (statistics only)\n"
-            + measured_prior.strip(),
+            "### FORCE MUTATION\n"
+            "Previous candidate was a duplicate. You MUST change the generative "
+            "workload process (seed, schedule shape, or utilization dynamics) so "
+            "the output hash differs while preserving electrical equations.",
         )
     return "\n\n".join(sections)

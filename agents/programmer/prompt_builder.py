@@ -34,7 +34,6 @@ def build_programmer_prompt(
     api_description: str | None = None,
     prompt_version: str = PROMPT_VERSION,
     templates: dict[str, str] | None = None,
-    measured_prior: str | None = None,
 ) -> str:
     """Return the complete LLM context for one program generation."""
     prompts = templates or load_prompt_templates()
@@ -50,10 +49,6 @@ def build_programmer_prompt(
         "### CODING CONSTRAINTS\n"
         "Use only the validated specification values. Do not change them.",
     ]
-    if measured_prior:
-        sections.append(
-            "### MEASURED WORKLOAD PRIOR (statistics only)\n" + measured_prior.strip()
-        )
     if previous_metadata:
         sections.append(
             "### PREVIOUS GENERATION METADATA\n"

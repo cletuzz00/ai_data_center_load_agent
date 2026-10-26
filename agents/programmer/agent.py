@@ -59,7 +59,6 @@ class ProgrammerAgent:
         *,
         requirements_result: RequirementsAgentResult | None = None,
         regenerate: bool = False,
-        measured_prior: str | None = None,
     ) -> ProgrammerResult:
         resolved_spec, spec_revision = self._resolve_ready_spec(spec, requirements_result)
         generation_id = next_generation_id(self.runs_dir, self.run_id)
@@ -73,7 +72,6 @@ class ProgrammerAgent:
             {
                 "generation_id": generation_id,
                 "spec_hash": digest,
-                "measured_prior": bool(measured_prior),
             },
             spec_revision,
         )
@@ -81,7 +79,6 @@ class ProgrammerAgent:
         prompt = build_programmer_prompt(
             resolved_spec,
             previous_metadata=previous,
-            measured_prior=measured_prior,
         )
         append_history(
             self.runs_dir,
@@ -128,11 +125,6 @@ class ProgrammerAgent:
             "output_file": output_file,
             "regenerate": regenerate,
         }
-        if measured_prior:
-            from engine.measured.prior import prior_hash as _prior_hash
-
-            metadata["measured_prior"] = True
-            metadata["measured_prior_hash"] = _prior_hash(measured_prior)
         result = ProgrammerResult(
             run_id=self.run_id,
             generation_id=generation_id,

@@ -11,6 +11,7 @@ from engine.executor.models import ExecutionResult
 from agents.judge.models import JudgeAssessment
 from agents.programmer.models import ProgrammerResult
 from agents.requirements.schema import DataCenterSpec
+from engine.measured.models import MeasuredValidationResult
 from engine.validation.models import ElectricalValidationResult
 
 DEFAULT_MAX_SOURCE_CHARS = 40_000
@@ -39,6 +40,7 @@ class AnalyzerContext:
     execution_summary: str
     test_summary: str
     electrical_summary: str
+    measured_summary: str
     passing_behavior: str
     judge_summary: str
     logs_truncated: bool
@@ -100,6 +102,7 @@ def build_analyzer_context(
     electrical: ElectricalValidationResult,
     judge: JudgeAssessment,
     candidate_state: CandidateState,
+    measured_validation: MeasuredValidationResult | None = None,
     max_source_chars: int = DEFAULT_MAX_SOURCE_CHARS,
     max_log_chars: int = DEFAULT_MAX_LOG_CHARS,
 ) -> AnalyzerContext:
@@ -187,6 +190,8 @@ def build_analyzer_context(
         "test_important_gaps": judge.test_assessment.important_gaps,
     }
 
+    measured_payload = _measured_payload(measured_validation)
+
     evidence = EvidenceSummary(
         execution_status=execution_result.status,
         tests_passed=execution_result.tests_passed,
@@ -209,6 +214,7 @@ def build_analyzer_context(
         execution_summary=json.dumps(exec_payload, sort_keys=True, indent=2),
         test_summary=json.dumps(test_payload, sort_keys=True, indent=2),
         electrical_summary=json.dumps(electrical_payload, sort_keys=True, indent=2),
+        measured_summary=json.dumps(measured_payload, sort_keys=True, indent=2),
         passing_behavior=passing_behavior,
         judge_summary=json.dumps(judge_payload, sort_keys=True, indent=2),
         logs_truncated=logs_truncated,
@@ -217,5 +223,48 @@ def build_analyzer_context(
             "source_truncated": source_truncated,
             "logs_truncated": logs_truncated,
             "design_id": designer_result.design_id,
+            "measured_enabled": measured_validation is not None,
         },
     )
+
+
+def _measured_payload(measured: MeasuredValidationResult | None) -> dict:
+    if measured is None:
+        return {"enabled": False}
+    score = measured.realism_score
+    series = measured.series
+    components = []
+    if score is not None:
+        components = [
+            {
+                "name": c.name,
+                "relative_error": c.relative_error,
+                "included": c.included,
+            }
+            for c in score.components
+        ]
+    return {
+        "enabled": True,
+        "passed": measured.passed,
+        "blocking": measured.blocking,
+        "code": measured.code,
+        "message": measured.message,
+        "dataset_id": measured.dataset_id,
+        "scale_ratio": measured.scale_ratio,
+        "absolute_mw_gated": measured.absolute_mw_gated,
+        "realism_distance": None if score is None else score.realism_distance,
+        "components": components,
+        "series": None
+        if series is None
+        else {
+            "n_samples": series.n_samples,
+            "normalized_rmse": series.normalized_rmse,
+            "pearson_correlation": series.pearson_correlation,
+            "window_start_seconds": series.window_start_seconds,
+            "window_end_seconds": series.window_end_seconds,
+            "excerpt_candidate": series.excerpt_candidate,
+            "excerpt_reference": series.excerpt_reference,
+        },
+        "repair_hints": measured.repair_hints,
+        "notes": measured.notes,
+    }

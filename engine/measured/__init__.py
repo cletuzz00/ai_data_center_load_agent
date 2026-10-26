@@ -5,7 +5,12 @@ from __future__ import annotations
 from engine.measured.distance import realism_distance
 from engine.measured.features import extract_features
 from engine.measured.loader import load_measured_profile
-from engine.measured.models import MeasuredDatasetManifest, ProfileFeatures, RealismScore
+from engine.measured.models import (
+    MeasuredDatasetManifest,
+    MeasuredValidationResult,
+    ProfileFeatures,
+    RealismScore,
+)
 from engine.measured.prior import (
     build_measured_prior,
     format_prior_summary,
@@ -18,9 +23,12 @@ from engine.measured.resample import (
     resolve_score_timestep,
 )
 from engine.measured.split import chronological_split
+from engine.measured.validator import MeasuredRealismValidator
 
 __all__ = [
     "MeasuredDatasetManifest",
+    "MeasuredRealismValidator",
+    "MeasuredValidationResult",
     "ProfileFeatures",
     "RealismScore",
     "align_candidate_for_scoring",

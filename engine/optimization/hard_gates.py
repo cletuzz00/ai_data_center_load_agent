@@ -10,6 +10,7 @@ from agents.analyzer.models import AnalysisResult
 from engine.executor.models import ExecutionResult
 from agents.judge.hard_gates import build_hard_gate_summary, is_hard_failure
 from agents.judge.models import JudgeAssessment
+from engine.measured.models import MeasuredValidationResult
 from engine.optimization.models import EvaluationStatus, ObjectiveSnapshot
 from engine.validation.models import ElectricalValidationResult
 
@@ -17,11 +18,16 @@ from engine.validation.models import ElectricalValidationResult
 def hard_gate_passed(
     execution: ExecutionResult | None,
     electrical: ElectricalValidationResult | None,
+    measured: MeasuredValidationResult | None = None,
 ) -> bool:
-    """True only when the program ran, tests passed, and electrical validation passed."""
+    """True when exec/tests/electrical pass, and measured realism if blocking."""
     if execution is None or electrical is None:
         return False
-    return not is_hard_failure(build_hard_gate_summary(execution, electrical))
+    if is_hard_failure(build_hard_gate_summary(execution, electrical)):
+        return False
+    if measured is not None and measured.blocking and not measured.passed:
+        return False
+    return True
 
 
 def evaluation_status(

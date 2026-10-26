@@ -14,6 +14,7 @@ _SCALAR_WEIGHTS: dict[str, float] = {
     "p95_abs_ramp_mw_per_min": 1.0,
     "pue_proxy": 0.75,
 }
+_ABSOLUTE_MW_COMPONENTS = frozenset({"max_total_mw", "mean_total_mw"})
 _HISTOGRAM_WEIGHT = 1.0
 
 
@@ -23,6 +24,7 @@ def realism_distance(
     *,
     reference_role: str = "holdout",
     candidate_label: str | None = None,
+    exclude_absolute_mw: bool = False,
 ) -> RealismScore:
     """Lower is better. Relative errors + L1 histogram distance, renormalized."""
     components: list[RealismComponent] = []
@@ -31,6 +33,14 @@ def realism_distance(
     for name, weight in _SCALAR_WEIGHTS.items():
         cand = getattr(candidate, name)
         ref = getattr(reference, name)
+        if exclude_absolute_mw and name in _ABSOLUTE_MW_COMPONENTS:
+            components.append(
+                RealismComponent(
+                    name=name, weight=weight, relative_error=None, included=False
+                )
+            )
+            notes.append(f"skipped {name}: absolute MW excluded (scale-aware mode)")
+            continue
         if cand is None or ref is None:
             components.append(
                 RealismComponent(

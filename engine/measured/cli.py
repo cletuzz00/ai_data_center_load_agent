@@ -52,6 +52,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     score.add_argument("--output", type=Path, default=None)
     score.add_argument("--verify-hash", action="store_true")
 
+    derive = sub.add_parser(
+        "derive-spec",
+        help="Refresh train_derived fields in Frontier reference_spec.yaml",
+    )
+    derive.add_argument("--dataset", required=True, type=Path)
+    derive.add_argument(
+        "--manifest",
+        type=Path,
+        default=Path("datasets/frontier/manifest.yaml"),
+    )
+    derive.add_argument(
+        "--reference",
+        type=Path,
+        default=Path("datasets/frontier/reference_spec.yaml"),
+    )
+    derive.add_argument("--verify-hash", action="store_true")
+
     return parser.parse_args(argv)
 
 
@@ -128,6 +145,19 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"realism_distance={score.realism_distance:.6f}")
         print(f"wrote={out}")
+        return 0
+
+    if args.command == "derive-spec":
+        from engine.measured.validator import derive_train_fields
+
+        dataset_path = resolve_dataset_path(args.dataset, base=root)
+        manifest_path = args.manifest if args.manifest.is_file() else root / args.manifest
+        ref_path = args.reference if args.reference.is_file() else root / args.reference
+        derived = derive_train_fields(
+            dataset_path, load_manifest(manifest_path), reference_path=ref_path
+        )
+        print(f"wrote train_derived into {ref_path}")
+        print(json.dumps(derived, indent=2, sort_keys=True))
         return 0
 
     raise RuntimeError(f"unknown command: {args.command}")

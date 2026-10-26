@@ -1,0 +1,37 @@
+dataset_id: frontier_2023
+project_name: ORNL Frontier
+site_capacity_mw: 29.0
+number_of_nodes: 9408
+gpus_per_node: 4
+gpu_model: AMD Instinct MI250X
+gpu_idle_w: null
+gpu_max_w: null
+cpu_power_w: null
+memory_power_w: null
+other_node_power_w: null
+psu_efficiency: null
+pue: 1.05
+power_factor: null
+cooling_fraction_of_overhead: null
+workload_type: mixed
+duration_hours: null
+timestep_seconds: 600
+max_ramp_mw_per_min: null
+random_seed: null
+train_derived:
+  mean_total_mw: 12.039816799104338
+  max_total_mw: 28.492
+  mean_it_mw: 11.437341121214605
+  max_it_mw: 27.699
+  mean_auxiliary_mw: 0.6024282815870676
+  mean_pue_observed: 1.0565615630376013
+  load_factor: 0.42256832792027016
+  n_samples_train: 36621
+provenance:
+  architecture_source: OLCF Frontier architecture / system pages
+  telemetry_source: 'Scientific Data 2024: Energy dataset of Frontier supercomputer'
+  notes:
+  - Rated peak power ~29 MW; 74 compute racks; ~9408 nodes.
+  - 'Each node: 1 AMD EPYC CPU + 4 MI250X GPUs (8 GCDs).'
+  - 2023 measured mean total ~12.2 MW, peak ~28.5 MW, accessory ~0.6 MW.
+  - cooling_power_mw mapping is Overall_WasteHeat (thermal proxy).

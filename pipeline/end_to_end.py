@@ -2,10 +2,16 @@
 
 Skips Pipeline.continue_from_ready (one-shot eval/PCoder) so the baseline is
 evaluated only inside OptimizationOrchestrator.
+
+When --measured-* flags are set, measured data is used for holdout realism
+validation + Analyzer feedback (not as a generative prior).
+An outer repair loop retries programmer/designer/optimization until selection
+succeeds or restart/wall-clock budgets are exhausted.
 """
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from uuid import uuid4
 
@@ -19,7 +25,11 @@ from engine.finalization.finalizer import Finalizer
 from agents.judge.agent import JudgeAgent
 from agents.judge.provider import JudgeLLM
 from shared.llm.factory import build_designer_llm, build_programmer_llm
-from engine.measured.prior import build_measured_prior, prior_hash
+from engine.measured.validation_config import (
+    PipelineRetryConfig,
+    load_pipeline_retry_config,
+)
+from engine.measured.validator import MeasuredRealismValidator
 from engine.objectives.models import ObjectiveSpec
 from engine.optimization.config import load_optimization_config
 from engine.optimization.models import OptimizationConfig
@@ -39,7 +49,9 @@ from agents.summarizer.agent import SummarizerAgent
 from agents.summarizer.provider import SummarizerLLM
 from engine.validation.validator import ElectricalValidator
 
-EVENT_MEASURED_PRIOR_LOADED = "MEASURED_PRIOR_LOADED"
+EVENT_MEASURED_VALIDATION_LOADED = "MEASURED_VALIDATION_LOADED"
+EVENT_PIPELINE_RESTART = "PIPELINE_RESTART"
+EVENT_PIPELINE_EXHAUSTED = "PIPELINE_EXHAUSTED"
 
 
 class EndToEndRunner:
@@ -52,6 +64,7 @@ class EndToEndRunner:
         *,
         models_config_path: Path | str | None = None,
         optimization_config_path: Path | str | None = None,
+        pipeline_retry_config_path: Path | str | None = None,
         requirements_llm: RequirementsLLM | None = None,
         communicator_llm: CommunicatorLLM | None = None,
         programmer_llm: ProgrammerLLM | None = None,
@@ -68,25 +81,27 @@ class EndToEndRunner:
         self.run_id = run_id or uuid4().hex
         self.models_config_path = models_config_path
         self.optimization_config_path = optimization_config_path
+        self.retry_config: PipelineRetryConfig = load_pipeline_retry_config(
+            pipeline_retry_config_path
+        )
         self.measured_dataset = measured_dataset
         self.measured_manifest = measured_manifest
-        self.measured_prior: str | None = None
-        self._measured_prior_meta: dict[str, object] | None = None
+        self.measured_validator: MeasuredRealismValidator | None = None
+        self._measured_meta: dict[str, object] | None = None
         if measured_dataset is not None or measured_manifest is not None:
             if measured_dataset is None or measured_manifest is None:
                 raise ValueError(
                     "measured_dataset and measured_manifest must both be set"
                 )
-            prior_text, features, manifest = build_measured_prior(
+            self.measured_validator = MeasuredRealismValidator(
                 measured_dataset, measured_manifest
             )
-            self.measured_prior = prior_text
-            self._measured_prior_meta = {
-                "dataset_id": manifest.dataset_id,
-                "feature_version": features.feature_version,
-                "prior_hash": prior_hash(prior_text),
-                "n_samples_train": features.n_samples,
-                "source_csv": manifest.source_csv,
+            self._measured_meta = {
+                "dataset_id": self.measured_validator.manifest.dataset_id,
+                "mode": "validation_holdout",
+                "holdout_rows": int(len(self.measured_validator.holdout)),
+                "score_timestep_seconds": self.measured_validator.score_timestep,
+                "source_csv": self.measured_validator.manifest.source_csv,
             }
         self.requirements = RequirementsAgent(
             llm=requirements_llm,
@@ -106,6 +121,7 @@ class EndToEndRunner:
             runs_dir=runs_dir,
             run_id=self.run_id,
             models_config_path=models_config_path,
+            max_design_attempts=self.retry_config.max_design_attempts,
         )
         self.executor = executor or CodeExecutor(runs_dir=runs_dir, run_id=self.run_id)
         self.electrical_validator = ElectricalValidator(runs_dir=runs_dir)
@@ -150,7 +166,7 @@ class EndToEndRunner:
     ) -> EndToEndResult:
         if not messages:
             raise ValueError("EndToEndRunner.run requires at least one user message")
-        self._record_measured_prior()
+        self._record_measured_mode()
         latest: RequirementsAgentResult | None = None
         for message in messages:
             latest = self.process_requirements(message)
@@ -191,7 +207,7 @@ class EndToEndRunner:
             )
 
         spec = requirements_result.spec
-        self._record_measured_prior()
+        self._record_measured_mode()
         feasibility = self.feasibility.check(spec, objective)
         if not feasibility.feasible:
             return EndToEndResult(
@@ -207,10 +223,95 @@ class EndToEndRunner:
                 questions=[i.message for i in feasibility.issues],
             )
 
-        programmer_result = self.programmer.generate(
-            requirements_result=requirements_result,
-            measured_prior=self.measured_prior,
+        cfg = optimization_config or load_optimization_config(
+            self.optimization_config_path
         )
+        if max_iterations is not None:
+            cfg = cfg.model_copy(update={"max_iterations": max_iterations})
+        if self.measured_validator is not None:
+            cfg = cfg.model_copy(
+                update={
+                    "stop_when_valid": self.retry_config.stop_when_valid_with_measured,
+                    "stop_on_repeated_candidate": False,
+                }
+            )
+
+        deadline = time.monotonic() + self.retry_config.wall_clock_seconds
+        last_result: EndToEndResult | None = None
+
+        for restart in range(self.retry_config.max_pipeline_restarts):
+            if time.monotonic() >= deadline:
+                break
+            if restart > 0:
+                append_history(
+                    self.runs_dir,
+                    self.run_id,
+                    EVENT_PIPELINE_RESTART,
+                    {
+                        "restart": restart,
+                        "reason": None
+                        if last_result is None
+                        else last_result.status,
+                    },
+                    revision_number=0,
+                )
+
+            attempt = self._attempt_generate_optimize_select(
+                requirements_result=requirements_result,
+                spec=spec,
+                objective=objective,
+                cfg=cfg,
+            )
+            last_result = attempt
+            if attempt.status in {"success", "selected"}:
+                return attempt
+            # Retryable statuses: keep outer loop going.
+            if attempt.status not in {
+                "generation_failed",
+                "design_failed",
+                "no_eligible_candidate",
+                "optimization_failed",
+            }:
+                return attempt
+
+        assert last_result is not None
+        append_history(
+            self.runs_dir,
+            self.run_id,
+            EVENT_PIPELINE_EXHAUSTED,
+            {
+                "last_status": last_result.status,
+                "max_pipeline_restarts": self.retry_config.max_pipeline_restarts,
+                "wall_clock_seconds": self.retry_config.wall_clock_seconds,
+            },
+            revision_number=0,
+        )
+        return last_result.model_copy(
+            update={
+                "error_reason": (
+                    (last_result.error_reason or last_result.status)
+                    + " (exhausted_retries)"
+                )
+            }
+        )
+
+    def _attempt_generate_optimize_select(
+        self,
+        *,
+        requirements_result: RequirementsAgentResult,
+        spec,
+        objective: ObjectiveSpec | None,
+        cfg: OptimizationConfig,
+    ) -> EndToEndResult:
+        programmer_result = None
+        for attempt in range(self.retry_config.programmer_retries):
+            programmer_result = self.programmer.generate(
+                requirements_result=requirements_result,
+                regenerate=attempt > 0,
+            )
+            if programmer_result.status == "generated":
+                break
+        assert programmer_result is not None
         if programmer_result.status != "generated":
             return EndToEndResult(
                 status="generation_failed",
@@ -239,12 +340,6 @@ class EndToEndRunner:
                 error_reason="DesignerAgent status is design_failed",
             )
 
-        cfg = optimization_config or load_optimization_config(
-            self.optimization_config_path
-        )
-        if max_iterations is not None:
-            cfg = cfg.model_copy(update={"max_iterations": max_iterations})
-
         orchestrator = OptimizationOrchestrator(
             runs_dir=self.runs_dir,
             run_id=self.run_id,
@@ -256,13 +351,15 @@ class EndToEndRunner:
             analyzer=self.analyzer,
             pcoder=self.pcoder,
         )
+        if self.measured_validator is not None:
+            orchestrator.set_measured_validator(self.measured_validator)
+
         optimization_result = orchestrator.run(
             spec,
             programmer_result,
             designer_result,
             config=cfg,
             objective=objective,
-            measured_prior=self.measured_prior,
         )
         if optimization_result.status == "failed":
             return EndToEndResult(
@@ -307,14 +404,14 @@ class EndToEndRunner:
             or selection_result.error_reason,
         )
 
-    def _record_measured_prior(self) -> None:
-        if self._measured_prior_meta is None:
+    def _record_measured_mode(self) -> None:
+        if self._measured_meta is None:
             return
         append_history(
             self.runs_dir,
             self.run_id,
-            EVENT_MEASURED_PRIOR_LOADED,
-            dict(self._measured_prior_meta),
+            EVENT_MEASURED_VALIDATION_LOADED,
+            dict(self._measured_meta),
             revision_number=0,
         )
 

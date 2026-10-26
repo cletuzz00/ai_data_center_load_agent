@@ -49,7 +49,10 @@ def parse_args() -> argparse.Namespace:
         "--measured-dataset",
         type=Path,
         default=None,
-        help="Measured CSV (e.g. datasets/Frontier_Dataset.csv). Requires --measured-manifest.",
+        help=(
+            "Measured CSV for holdout realism validation + Analyzer feedback "
+            "(not a generative prior). Requires --measured-manifest."
+        ),
     )
     parser.add_argument(
         "--measured-manifest",

@@ -62,6 +62,8 @@ def build_analyzer_prompt(
         "### EXECUTION SUMMARY\n" + context.execution_summary,
         "### TEST FAILURE SUMMARY\n" + context.test_summary,
         "### ELECTRICAL VALIDATION\n" + context.electrical_summary,
+        "### MEASURED REALISM (holdout series + features)\n"
+        + context.measured_summary,
         "### JUDGE ASSESSMENT\n" + context.judge_summary,
         "### CURRENTLY PASSING BEHAVIOR\n" + context.passing_behavior,
         "### CONSTRAINTS TO PRESERVE\n"

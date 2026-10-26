@@ -14,6 +14,7 @@ from agents.analyzer.models import AnalysisResult
 from shared.candidates.record import CandidateRecord
 from engine.executor.models import ExecutionResult
 from agents.judge.models import JudgeAssessment
+from engine.measured.models import MeasuredValidationResult
 from engine.objectives.models import ObjectiveEvaluationResult
 from engine.validation.models import ElectricalValidationResult
 
@@ -53,15 +54,15 @@ class _StrictModel(BaseModel):
 class OptimizationConfig(_StrictModel):
     """Loop policy. Never hard-coded inside the orchestrator."""
 
-    max_iterations: int = 3
+    max_iterations: int = 25
     strategy: OptimizationStrategy = "iterative"
     judge_policy: JudgePolicy = "valid_candidates_only"
     # Legacy bool retained for YAML compatibility; prefer judge_policy.
     run_judge: bool | None = None
     stop_when_valid: bool = False
     stop_when_no_change_needed: bool = True
-    stop_on_repeated_candidate: bool = True
-    max_consecutive_failures: int = 3
+    stop_on_repeated_candidate: bool = False
+    max_consecutive_failures: int = 10
     evaluate_baseline: bool = True
     preserve_all_candidates: bool = True
 
@@ -129,6 +130,7 @@ class CandidateEvaluation(_StrictModel):
     generation_id: str | None = None
     execution_result: ExecutionResult | None = None
     electrical_validation: ElectricalValidationResult | None = None
+    measured_validation: MeasuredValidationResult | None = None
     objective_evaluation: ObjectiveEvaluationResult | None = None
     judge_assessment: JudgeAssessment | None = None
     analysis_result: AnalysisResult | None = None

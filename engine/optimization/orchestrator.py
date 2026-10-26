@@ -113,7 +113,13 @@ class OptimizationOrchestrator:
             runs_dir=runs_dir,
             run_id=self.run_id,
         )
-        self.measured_prior: str | None = None
+        self.measured_validator = None  # set via set_measured_validator()
+
+    def set_measured_validator(self, validator) -> None:
+        """Optional MeasuredRealismValidator used during candidate evaluation."""
+        self.measured_validator = validator
+        if hasattr(self.evaluator, "measured_validator"):
+            self.evaluator.measured_validator = validator
 
     def run(
         self,
@@ -122,12 +128,8 @@ class OptimizationOrchestrator:
         designer_result: DesignerResult,
         config: OptimizationConfig | None = None,
         objective: ObjectiveSpec | None = None,
-        measured_prior: str | None = None,
     ) -> OptimizationResult:
         self.objective = objective
-        self.measured_prior = measured_prior
-        if measured_prior is not None:
-            self.pcoder.measured_prior = measured_prior
         cfg = config or load_optimization_config(self.optimization_config_path)
         started = time.monotonic()
         started_at = utc_now()
@@ -283,7 +285,7 @@ class OptimizationOrchestrator:
                     else None
                 ),
                 analysis_source_candidate_id=analysis_source_id,
-                measured_prior=self.measured_prior,
+                force_mutation=self.pcoder.force_mutation,
             )
             record = CandidateGenerationRecord(
                 iteration=iteration,
@@ -345,17 +347,26 @@ class OptimizationOrchestrator:
                         "repeated_of_candidate_id": repeated_of,
                     },
                 )
-                reason = stop_on_repeat(cfg) or stop_after_failure(
-                    cfg,
-                    consecutive_failures=state.consecutive_failures,
-                    pcoder_failed=False,
-                )
+                reason = stop_on_repeat(cfg)
                 if reason is not None:
                     history.append(
                         EVENT_STOP_CONDITION_MET,
                         {"stop_reason": reason, "iteration": iteration},
                     )
                     return reason
+                # Soft repeat: nudge PCoder to mutate next iteration instead of aborting.
+                self.pcoder.force_mutation = True
+                fail_reason = stop_after_failure(
+                    cfg,
+                    consecutive_failures=state.consecutive_failures,
+                    pcoder_failed=False,
+                )
+                if fail_reason is not None:
+                    history.append(
+                        EVENT_STOP_CONDITION_MET,
+                        {"stop_reason": fail_reason, "iteration": iteration},
+                    )
+                    return fail_reason
                 history.append(EVENT_ITERATION_COMPLETED, {"iteration": iteration})
                 continue
 
