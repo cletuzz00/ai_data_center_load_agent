@@ -15,17 +15,25 @@ PRIMARY_COLUMNS = (
     "auxiliary_power_mw",
 )
 
-# Internal / research columns. May be present for validation and debugging.
-DETAILED_COLUMNS = (
+# Detailed columns required so ElectricalValidator can check GPU/node/IT equations.
+# Finalizer still ships only PRIMARY_COLUMNS in the user-facing load_profile.csv.
+REQUIRED_DETAILED_COLUMNS = (
     "gpu_utilization",
     "gpu_power_w",
     "node_power_w",
+)
+
+# Optional research columns.
+OPTIONAL_DETAILED_COLUMNS = (
     "apparent_power_mva",
     "reactive_power_mvar",
 )
 
-# Generators should emit primary columns. Detailed columns are recommended.
-REQUIRED_COLUMNS = PRIMARY_COLUMNS
+# Backward-compatible alias (required + optional detailed).
+DETAILED_COLUMNS = REQUIRED_DETAILED_COLUMNS + OPTIONAL_DETAILED_COLUMNS
+
+# Generators must emit primary + required detailed columns.
+REQUIRED_COLUMNS = PRIMARY_COLUMNS + REQUIRED_DETAILED_COLUMNS
 
 TRUSTED_APIS = (
     "engine.electrical.gpu.gpu_power_w",
@@ -92,8 +100,10 @@ Required function:
 Required PRIMARY columns (user-facing):
     time_seconds, total_power_mw, it_power_mw, cooling_power_mw, auxiliary_power_mw
 
-Recommended DETAILED columns (research/validation):
-    gpu_utilization, gpu_power_w, node_power_w,
+Required DETAILED columns (equation validation):
+    gpu_utilization, gpu_power_w, node_power_w
+
+Recommended DETAILED columns:
     apparent_power_mva, reactive_power_mvar
 
 Use cooling_fraction_of_overhead from the spec when set.
@@ -129,8 +139,10 @@ Use argparse. Do NOT use sys.argv[1] for the path (that would be the string
         main()
 
 Workload: numpy.random.default_rng(random_seed); utilization in [0, 1];
-deterministic; training = high/moderate variation; inference = lower/burstier;
-mixed = blend; synthetic = generic bounded profile.
+deterministic. If spec.workload_model is set, realize its job classes, idle
+floor, and daily cycle as a utilization schedule whose statistics match the
+model (mean util, duty cycle). Otherwise: training = high/moderate variation;
+inference = lower/burstier; mixed = blend; synthetic = generic bounded profile.
 
 If cpu_power_w, memory_power_w, other_node_power_w, or random_seed is null,
 you may use 0.0 / 0 only if listed in assumptions_used.

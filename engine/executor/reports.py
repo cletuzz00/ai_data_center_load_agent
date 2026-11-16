@@ -64,6 +64,99 @@ def resolve_test_counts(junit_path: Path | str | None, stdout: str, stderr: str 
     )
 
 
+_ERROR_TYPE = re.compile(r"^\s*([A-Za-z_][\w.]*(?:Error|Exception|Exit|Interrupt))\b")
+_CANDIDATE_FRAME = re.compile(r"(?:^|[\s/\\])baseline\.py:\d+", re.MULTILINE)
+_MAX_FAILURE_MESSAGE_CHARS = 600
+
+
+class ParsedTestFailure(NamedTuple):
+    test_id: str
+    kind: str
+    error_type: str | None
+    message: str
+    origin: str
+
+
+def parse_test_failures(path: Path | str | None) -> list[ParsedTestFailure]:
+    """Return one record per failing test case in a pytest JUnit report.
+
+    ``origin`` says where the error came from, read from the traceback text:
+    a frame in ``baseline.py`` means the candidate raised it; otherwise an
+    assertion is the test's own claim, and any other exception is an error in
+    the test code itself (path, fixture, column name).
+    """
+    if path is None:
+        return []
+    xml_path = Path(path)
+    if not xml_path.is_file():
+        return []
+    try:
+        root = ET.parse(xml_path).getroot()
+    except ET.ParseError:
+        return []
+    failures: list[ParsedTestFailure] = []
+    for case in root.iter():
+        if _local_name(case.tag) != "testcase":
+            continue
+        for child in case:
+            kind = _local_name(child.tag)
+            if kind not in {"failure", "error"}:
+                continue
+            message = child.attrib.get("message", "") or ""
+            body = child.text or ""
+            error_type = _error_type(message, body)
+            classname = case.attrib.get("classname", "")
+            name = case.attrib.get("name", "")
+            test_id = f"{classname}::{name}" if classname else name
+            failures.append(
+                ParsedTestFailure(
+                    test_id=test_id,
+                    kind=kind,
+                    error_type=error_type,
+                    message=_shorten(message or body),
+                    origin=_failure_origin(error_type, body, message),
+                )
+            )
+            break
+    return failures
+
+
+def _error_type(message: str, body: str) -> str | None:
+    match = _ERROR_TYPE.match(message)
+    if match:
+        return match.group(1).rsplit(".", 1)[-1]
+    if message.lstrip().startswith("assert "):
+        return "AssertionError"
+    # pytest ends each traceback with "path:line: ExceptionType".
+    for line in reversed(body.strip().splitlines()):
+        tail = line.rsplit(": ", 1)
+        if len(tail) == 2:
+            found = _ERROR_TYPE.match(tail[1])
+            if found:
+                return found.group(1).rsplit(".", 1)[-1]
+    if "fixture '" in message and "not found" in message:
+        return "FixtureLookupError"
+    return None
+
+
+def _failure_origin(error_type: str | None, body: str, message: str) -> str:
+    text = f"{message}\n{body}"
+    if _CANDIDATE_FRAME.search(text):
+        return "candidate"
+    if error_type is None:
+        return "unknown"
+    if error_type == "AssertionError":
+        return "assertion"
+    return "test_harness"
+
+
+def _shorten(text: str) -> str:
+    cleaned = " ".join(text.split())
+    if len(cleaned) <= _MAX_FAILURE_MESSAGE_CHARS:
+        return cleaned
+    return cleaned[:_MAX_FAILURE_MESSAGE_CHARS] + "..."
+
+
 def _suite_elements(root: ET.Element) -> list[ET.Element]:
     tag = _local_name(root.tag)
     if tag == "testsuite":

@@ -399,13 +399,18 @@ def config(**overrides: object) -> OptimizationConfig:
         "max_iterations": 2,
         "strategy": "iterative",
         "run_judge": True,
-        "stop_when_valid": False,
+        "min_valid_candidates": 0,
+        "generate_variants": False,
         "stop_when_no_change_needed": True,
         "stop_on_repeated_candidate": True,
         "max_consecutive_failures": 10,
+        "max_consecutive_duplicates": 5,
         "evaluate_baseline": True,
         "preserve_all_candidates": True,
     }
+    # Legacy stop_when_valid only maps when min_valid_candidates is absent.
+    if "stop_when_valid" in overrides and "min_valid_candidates" not in overrides:
+        payload.pop("min_valid_candidates", None)
     payload.update(overrides)
     return OptimizationConfig.model_validate(payload)
 

@@ -15,6 +15,7 @@ from agents.requirements.schema import (
     DataCenterSpec,
     RequirementsExtraction,
     RequirementsState,
+    WorkloadModel,
 )
 
 
@@ -95,6 +96,12 @@ def coerce_spec_value(name: str, value: Any) -> Any:
         if text not in WORKLOAD_TYPES:
             raise ValueError(f"invalid workload_type: {value}")
         return text
+    if name == "workload_model":
+        if isinstance(value, WorkloadModel):
+            return value
+        if isinstance(value, dict):
+            return WorkloadModel.model_validate(value)
+        raise TypeError(f"cannot coerce {value!r} to WorkloadModel")
     if name in SPEC_STR_FIELDS:
         text = str(value).strip()
         if not text:

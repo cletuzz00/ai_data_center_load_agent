@@ -148,7 +148,12 @@ class FeasibilityChecker:
         )
 
 
-def _power_envelope(spec: DataCenterSpec) -> tuple[float, float, float, float]:
+def power_envelope(spec: DataCenterSpec) -> tuple[float, float, float, float]:
+    """Return (min_it_mw, max_it_mw, min_total_mw, max_total_mw) from the fleet.
+
+    Bound from idle/max GPU watts, node counts, PSU efficiency and PUE. Used by
+    FeasibilityChecker and by ElectricalValidator fleet-envelope checks.
+    """
     n_nodes = int(spec.number_of_nodes)  # type: ignore[arg-type]
     n_gpus = int(spec.gpus_per_node)  # type: ignore[arg-type]
     idle = float(spec.gpu_idle_w)  # type: ignore[arg-type]
@@ -168,3 +173,7 @@ def _power_envelope(spec: DataCenterSpec) -> tuple[float, float, float, float]:
     min_it = n_nodes * min_input / WATTS_PER_MW
     max_it = n_nodes * max_input / WATTS_PER_MW
     return min_it, max_it, min_it * pue, max_it * pue
+
+
+# Backward-compatible private alias.
+_power_envelope = power_envelope

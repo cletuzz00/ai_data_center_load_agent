@@ -11,8 +11,10 @@ from engine.validation.checks.capacity import validate_capacity
 from engine.validation.checks.data_quality import validate_data_quality
 from engine.validation.checks.energy import validate_energy
 from engine.validation.checks.facility import validate_facility
+from engine.validation.checks.fleet_envelope import validate_fleet_envelope
 from engine.validation.checks.gpu import validate_gpu
 from engine.validation.checks.it_power import validate_it_power
+from engine.validation.checks.plausibility import validate_plausibility
 from engine.validation.checks.power_factor import validate_power_factor
 from engine.validation.checks.ramp_rate import validate_ramp_rate
 from engine.validation.checks.reactive_power import validate_reactive_power
@@ -32,8 +34,10 @@ EQUATION_CHECKS: list[CheckFn] = [
     validate_gpu,
     validate_node,
     validate_it_power,
+    validate_fleet_envelope,
     validate_facility,
     validate_capacity,
+    validate_plausibility,
     validate_power_factor,
     validate_reactive_power,
     validate_ramp_rate,

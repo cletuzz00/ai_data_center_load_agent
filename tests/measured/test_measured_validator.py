@@ -159,12 +159,19 @@ def test_blocking_fail_sets_code(tmp_path: Path) -> None:
             enable_absolute_mw_gate=True,
             reference_capacity_mw=29.0,
             absolute_mw_capacity_ratio=2.0,
+            # Fixture holdout scores at ~600s; a 30-min 1s candidate collapses
+            # to a handful of points — lower the gate floor for this unit test.
+            min_scored_samples_for_gate=3,
             blocking=True,
         ),
     )
     result = validator.validate(
-        path, spec=DataCenterSpec(site_capacity_mw=29.0), candidate_label="bad"
+        path,
+        # Matching capacity + PUE makes the site comparable so the gate can block.
+        spec=DataCenterSpec(site_capacity_mw=29.0, pue=1.05),
+        candidate_label="bad",
     )
+    assert result.comparable is True
     assert result.passed is False
     assert result.code == "MEASURED_REALISM_MISMATCH"
     assert result.repair_hints

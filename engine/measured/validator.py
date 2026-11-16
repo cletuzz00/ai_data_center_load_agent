@@ -89,33 +89,53 @@ class MeasuredRealismValidator:
         series.window_end_seconds = win_end
 
         scale_ratio, absolute_gated = _scale_decision(spec, self.config)
+        comparable = _is_comparable(spec, self.config, series.n_samples, scale_ratio)
+        site_capacity = None if spec is None else spec.site_capacity_mw
         score = realism_distance(
             cand_feats,
             self.holdout_features,
             reference_role="holdout",
             candidate_label=label,
             exclude_absolute_mw=not absolute_gated,
+            exclude_pue=True,  # PUE always comes from the user spec
+            candidate_capacity_mw=site_capacity,
+            reference_capacity_mw=self.config.reference_capacity_mw,
         )
 
         notes = list(score.notes)
         notes.extend(align_meta.get("notes") or [])
-        if absolute_gated:
-            notes.append("absolute MW components included (site near Frontier capacity)")
+        if comparable:
+            notes.append("site comparable to measured reference; gate may block")
         else:
             notes.append(
-                "absolute MW components excluded (site scale differs from Frontier)"
+                "site not comparable to measured reference; score is reference-only "
+                "(never blocking, no repair hints)"
+            )
+        if absolute_gated:
+            notes.append("absolute MW components included (site near reference capacity)")
+        else:
+            notes.append(
+                "absolute MW components excluded (site scale differs from reference)"
             )
 
-        repair_hints = _repair_hints(score, series, scale_ratio)
-        passed, message = _pass_fail(self.config, score, series)
+        if comparable:
+            repair_hints = _repair_hints(score, series, scale_ratio)
+            passed, message = _pass_fail(self.config, score, series, gate_correlation=True)
+            blocking = self.config.blocking and not passed
+        else:
+            repair_hints = []
+            passed, message = True, "reference-only measured score (not gated)"
+            blocking = False
 
         return MeasuredValidationResult(
             passed=passed,
-            blocking=self.config.blocking,
+            blocking=blocking,
             dataset_id=self.manifest.dataset_id,
             reference_role="holdout",
             scale_ratio=scale_ratio,
             absolute_mw_gated=absolute_gated,
+            comparable=comparable,
+            reference_only=not comparable,
             realism_score=score,
             series=series,
             alignment=align_meta,
@@ -137,15 +157,37 @@ def _scale_decision(
         return None, False
     ref = max(config.reference_capacity_mw, _EPS)
     ratio = float(site) / ref
-    # Within multiplicative ratio of Frontier capacity → gate absolute MW.
     gated = (1.0 / config.absolute_mw_capacity_ratio) <= ratio <= config.absolute_mw_capacity_ratio
     return ratio, gated
+
+
+def _is_comparable(
+    spec: DataCenterSpec | None,
+    config: MeasuredValidationConfig,
+    n_samples: int,
+    scale_ratio: float | None,
+) -> bool:
+    if n_samples < config.min_scored_samples_for_gate:
+        return False
+    if scale_ratio is None:
+        return False
+    if not (
+        (1.0 / config.absolute_mw_capacity_ratio)
+        <= scale_ratio
+        <= config.absolute_mw_capacity_ratio
+    ):
+        return False
+    if spec is None or spec.pue is None:
+        return False
+    return abs(float(spec.pue) - float(config.reference_pue)) <= config.max_pue_delta_for_comparable
 
 
 def _pass_fail(
     config: MeasuredValidationConfig,
     score,
     series,
+    *,
+    gate_correlation: bool,
 ) -> tuple[bool, str]:
     failures: list[str] = []
     if score.realism_distance > config.max_realism_distance:
@@ -153,22 +195,23 @@ def _pass_fail(
             f"realism_distance={score.realism_distance:.4f} "
             f"> max={config.max_realism_distance}"
         )
-    if (
-        series.pearson_correlation is not None
-        and series.pearson_correlation < config.min_pearson_correlation
-    ):
-        failures.append(
-            f"pearson={series.pearson_correlation:.4f} "
-            f"< min={config.min_pearson_correlation}"
-        )
-    if (
-        series.normalized_rmse is not None
-        and series.normalized_rmse > config.max_normalized_rmse
-    ):
-        failures.append(
-            f"normalized_rmse={series.normalized_rmse:.4f} "
-            f"> max={config.max_normalized_rmse}"
-        )
+    if gate_correlation:
+        if (
+            series.pearson_correlation is not None
+            and series.pearson_correlation < config.min_pearson_correlation
+        ):
+            failures.append(
+                f"pearson={series.pearson_correlation:.4f} "
+                f"< min={config.min_pearson_correlation}"
+            )
+        if (
+            series.normalized_rmse is not None
+            and series.normalized_rmse > config.max_normalized_rmse
+        ):
+            failures.append(
+                f"normalized_rmse={series.normalized_rmse:.4f} "
+                f"> max={config.max_normalized_rmse}"
+            )
     if failures:
         return False, "; ".join(failures)
     return True, "measured realism within thresholds"
@@ -178,8 +221,8 @@ def _repair_hints(score, series, scale_ratio: float | None) -> list[str]:
     hints: list[str] = []
     if scale_ratio is not None and (scale_ratio < 0.5 or scale_ratio > 2.0):
         hints.append(
-            f"User site_capacity is ~{scale_ratio:.2f}× Frontier reference; "
-            "match normalized shape/PUE/ramps, not absolute Frontier MW."
+            f"User site_capacity is ~{scale_ratio:.2f}× reference capacity; "
+            "match normalized shape/ramps, not absolute reference MW."
         )
     for comp in score.components:
         if not comp.included or comp.relative_error is None:
@@ -188,8 +231,6 @@ def _repair_hints(score, series, scale_ratio: float | None) -> list[str]:
             continue
         if comp.name == "load_factor":
             hints.append("Adjust utilization schedule to better match measured load_factor.")
-        elif comp.name == "pue_proxy":
-            hints.append("Tune PUE / IT vs total so pue_proxy approaches measured holdout.")
         elif "ramp" in comp.name:
             hints.append("Smooth or reshape workload ramps toward measured intensity.")
         elif comp.name == "normalized_power_histogram":

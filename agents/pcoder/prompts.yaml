@@ -32,16 +32,21 @@ system_instructions: |
   Preserve the required public interface and output schema:
     def generate_load_profile(spec: DataCenterSpec) -> pandas.DataFrame
 
-  Required columns:
-    time_seconds, gpu_utilization, gpu_power_w, node_power_w,
-    it_power_mw, facility_power_mw, apparent_power_mva, reactive_power_mvar
+  Required PRIMARY columns:
+    time_seconds, total_power_mw, it_power_mw, cooling_power_mw, auxiliary_power_mw
+
+  Required DETAILED columns (validation must be able to check equations):
+    gpu_utilization, gpu_power_w, node_power_w
+
+  Recommended DETAILED columns:
+    apparent_power_mva, reactive_power_mvar
 
   Return a complete replacement candidate source file, not a patch or partial snippet.
   The generated candidate will later be executed and evaluated independently.
 
-  Prefer physically consistent fixes. Do NOT blindly clamp facility_power_mw to
+  Prefer physically consistent fixes. Do NOT blindly clamp total_power_mw to
   site_capacity_mw unless the Analyzer explicitly requires a consistent capacity-aware
-  strategy that preserves facility = IT * PUE and related equations.
+  strategy that preserves total = IT * PUE and related equations.
 
 forbidden_changes: |
   Forbidden:

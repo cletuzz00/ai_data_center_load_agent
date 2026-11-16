@@ -34,6 +34,8 @@ from engine.optimization.hard_gates import (
     hard_gate_passed,
 )
 from engine.optimization.models import CandidateEvaluation, JudgePolicy
+from pathlib import Path
+
 from agents.pcoder.hashing import sha256_text
 from agents.programmer.models import ProgrammerResult
 from agents.requirements.schema import DataCenterSpec
@@ -131,6 +133,7 @@ class CandidateEvaluator:
         )
 
         runtime = time.monotonic() - started
+        profile_hash = _profile_hash(execution)
         return CandidateEvaluation(
             candidate_id=candidate_id,
             candidate_hash=sha256_text(candidate_source),
@@ -146,6 +149,7 @@ class CandidateEvaluator:
             judge_assessment=judge_assessment,
             analysis_result=analysis,
             candidate_record=candidate_record,
+            profile_hash=profile_hash,
             hard_gate_passed=gate_ok,
             evaluation_status=evaluation_status(
                 execution,
@@ -348,6 +352,16 @@ def _should_run_judge(policy: JudgePolicy, hard_gate_ok: bool) -> bool:
     return hard_gate_ok
 
 
+def _profile_hash(execution: ExecutionResult) -> str | None:
+    path = execution.load_profile_path
+    if not path:
+        return None
+    file_path = Path(path)
+    if not file_path.is_file():
+        return None
+    return sha256_text(file_path.read_text(encoding="utf-8"))
+
+
 def synthetic_analysis_result(
     *,
     execution: ExecutionResult,
@@ -364,7 +378,12 @@ def synthetic_analysis_result(
     codes = [v.code for v in electrical.blocking_violations]
     root_causes: list[RootCause] = []
     actions: list[ImprovementAction] = []
-    if measured is not None and measured.blocking and not measured.passed:
+    if (
+        measured is not None
+        and measured.blocking
+        and not measured.passed
+        and not measured.reference_only
+    ):
         root_causes.append(
             RootCause(
                 id="RC_MEASURED",

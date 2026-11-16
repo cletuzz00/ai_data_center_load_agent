@@ -25,8 +25,15 @@ def realism_distance(
     reference_role: str = "holdout",
     candidate_label: str | None = None,
     exclude_absolute_mw: bool = False,
+    exclude_pue: bool = False,
+    candidate_capacity_mw: float | None = None,
+    reference_capacity_mw: float | None = None,
 ) -> RealismScore:
-    """Lower is better. Relative errors + L1 histogram distance, renormalized."""
+    """Lower is better. Relative errors + L1 histogram distance, renormalized.
+
+    When capacities are provided, ramp components are compared as
+    (ramp / capacity) so different site scales are not forced to Frontier MW/min.
+    """
     components: list[RealismComponent] = []
     notes: list[str] = []
 
@@ -41,6 +48,14 @@ def realism_distance(
             )
             notes.append(f"skipped {name}: absolute MW excluded (scale-aware mode)")
             continue
+        if exclude_pue and name == "pue_proxy":
+            components.append(
+                RealismComponent(
+                    name=name, weight=weight, relative_error=None, included=False
+                )
+            )
+            notes.append("skipped pue_proxy: PUE comes from the user spec, not Frontier")
+            continue
         if cand is None or ref is None:
             components.append(
                 RealismComponent(
@@ -49,7 +64,19 @@ def realism_distance(
             )
             notes.append(f"skipped {name}: missing on candidate or reference")
             continue
-        rel = _relative_error(float(cand), float(ref))
+        if (
+            name == "p95_abs_ramp_mw_per_min"
+            and candidate_capacity_mw
+            and reference_capacity_mw
+            and candidate_capacity_mw > 0
+            and reference_capacity_mw > 0
+        ):
+            cand_n = float(cand) / float(candidate_capacity_mw)
+            ref_n = float(ref) / float(reference_capacity_mw)
+            rel = _relative_error(cand_n, ref_n)
+            notes.append("ramp compared as fraction of site capacity")
+        else:
+            rel = _relative_error(float(cand), float(ref))
         components.append(
             RealismComponent(name=name, weight=weight, relative_error=rel, included=True)
         )

@@ -29,8 +29,10 @@ def build_consistent_profile(
     dt = float(spec.timestep_seconds)
     time_seconds = np.arange(n, dtype=np.float64) * dt
     if utilization is None:
-        rng = np.random.default_rng(spec.random_seed or 0)
-        utilization = rng.uniform(0.2, 0.8, size=n)
+        # Smooth, correlated duty cycle so short fixtures pass plausibility
+        # (random i.i.d. util fails lag-1 / looks like white noise).
+        phase = np.linspace(0.0, 2.0 * np.pi, n, endpoint=False)
+        utilization = 0.45 + 0.25 * np.sin(phase)
     utilization = np.clip(np.asarray(utilization, dtype=np.float64), 0.0, 1.0)
     if utilization.size != n:
         raise ValueError(f"utilization length {utilization.size} != expected samples {n}")

@@ -63,6 +63,7 @@ class DesignerAgent:
         baseline_source: str,
         *,
         requirements_ready: bool = True,
+        prior_errors: list[str] | None = None,
     ) -> DesignerResult:
         design_id = next_design_id(self.runs_dir, self.run_id)
         failure = self._precondition_failure(
@@ -74,7 +75,7 @@ class DesignerAgent:
         assert spec is not None
         digest = spec_hash(spec)
         revision = int(programmer_result.generation_metadata.get("spec_revision", 0))
-        prior_errors: list[str] = []
+        prior_errors = list(prior_errors or [])
         last_failed: DesignerResult | None = None
 
         for attempt in range(1, self.max_design_attempts + 1):

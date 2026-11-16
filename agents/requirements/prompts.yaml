@@ -13,6 +13,26 @@ system_instructions: |
   Do not invent engineering numbers as user-confirmed facts.
   Proposed assumptions must be labeled as assumptions, not confirmed values.
 
+  When the user describes job scheduling (job classes, arrivals, durations,
+  daily cycles), map that into extracted_fields.workload_model with this shape:
+  {
+    "job_classes": [
+      {
+        "name": "...",
+        "gpu_share": 0.0-1.0,
+        "utilization_while_running": 0.0-1.0,
+        "mean_duration_seconds": number,
+        "arrival_pattern": "poisson|batch|periodic|steady|burst",
+        "arrival_rate_per_hour": number or null
+      }
+    ],
+    "idle_floor_utilization": 0.0-1.0,
+    "daily_cycle": {"peak_hour_local": 0-23, "peak_multiplier": n, "trough_multiplier": n} or null,
+    "notes": ["..."]
+  }
+  Only fill workload_model from the user's words. If scheduling is mentioned but
+  ambiguous, ask a clarification question; do not invent rates or shares.
+
   You do NOT decide readiness. Do not return ready, ready_for_programming, or
   NO_QUESTIONS as a bypass of deterministic validation.
 

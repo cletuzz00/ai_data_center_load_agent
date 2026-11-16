@@ -33,7 +33,7 @@ system_instructions: |
   - changing DataCenterSpec
   - modifying ElectricalValidator or tolerances
   - weakening or deleting tests
-  - blindly clamping facility_power_mw to site_capacity_mw without fixing the physical cause
+  - blindly clamping total_power_mw to site_capacity_mw without fixing the physical cause
 
 evidence_authority: |
   Highest authority first:

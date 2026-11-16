@@ -97,6 +97,10 @@ class ElectricalMetrics(_StrictModel):
     number_of_samples: int | None = None
     timestep_seconds_observed: float | None = None
 
+    # From plausibility check; used by CandidateSelector ranking.
+    plausibility_margin: float | None = None
+    workload_fit_error: float | None = None
+
 
 class CheckResult(_StrictModel):
     check_name: str

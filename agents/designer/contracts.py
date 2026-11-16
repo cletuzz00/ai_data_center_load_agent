@@ -46,12 +46,15 @@ Utilization: 0 <= gpu_utilization <= 1
 GPU power: gpu_idle_w <= gpu_power_w <= gpu_max_w
 Node: internal = n_gpus * gpu + cpu + memory + other; input = internal / psu_efficiency
 IT: it_power_mw = n_nodes * node_input_w / 1e6
-Facility: facility_power_mw ≈ it_power_mw * pue
-Apparent: apparent_power_mva ≈ facility_power_mw / power_factor
+Facility: total_power_mw ≈ it_power_mw * pue
+Cooling/auxiliary: overhead split via cooling_fraction_of_overhead
+Apparent: apparent_power_mva ≈ total_power_mw / power_factor
 Reactive: Q ≈ sqrt(S^2 - P^2)
 Determinism: same spec+seed => identical profile
 Seed variation: different seeds differ but stay valid
 Workload types: training, inference, mixed, synthetic each produce a valid profile
+Workload model (when spec.workload_model is set): profile util/load-factor stays
+consistent with job classes, idle floor, and daily cycle — do not invent a model
 
 Use the actual DataCenterSpec values. Do not hard-code a different PUE.
 Use pytest and numpy.testing.allclose for floating-point checks.

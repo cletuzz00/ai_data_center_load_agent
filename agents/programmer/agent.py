@@ -59,6 +59,7 @@ class ProgrammerAgent:
         *,
         requirements_result: RequirementsAgentResult | None = None,
         regenerate: bool = False,
+        previous_failure: dict[str, object] | None = None,
     ) -> ProgrammerResult:
         resolved_spec, spec_revision = self._resolve_ready_spec(spec, requirements_result)
         generation_id = next_generation_id(self.runs_dir, self.run_id)
@@ -79,6 +80,7 @@ class ProgrammerAgent:
         prompt = build_programmer_prompt(
             resolved_spec,
             previous_metadata=previous,
+            previous_failure=previous_failure,
         )
         append_history(
             self.runs_dir,
@@ -124,6 +126,7 @@ class ProgrammerAgent:
             "generated_at": utc_now(),
             "output_file": output_file,
             "regenerate": regenerate,
+            "repair_of_failed_run": previous_failure is not None,
         }
         result = ProgrammerResult(
             run_id=self.run_id,

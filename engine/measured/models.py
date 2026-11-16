@@ -110,6 +110,11 @@ class MeasuredValidationConfig(_StrictModel):
     window_seed: int = 0
     max_excerpt_points: int = 50
     reference_capacity_mw: float = 29.0
+    # Comparability: only gate when the user site looks like the reference.
+    reference_pue: float = 1.05
+    max_pue_delta_for_comparable: float = 0.15
+    min_scored_samples_for_gate: int = 12
+    # When not comparable, still score but never block and never emit repair hints.
 
 
 class MeasuredValidationResult(_StrictModel):
@@ -122,6 +127,8 @@ class MeasuredValidationResult(_StrictModel):
     reference_role: DatasetRole | str = "holdout"
     scale_ratio: float | None = None
     absolute_mw_gated: bool = False
+    comparable: bool = False
+    reference_only: bool = False
     realism_score: RealismScore | None = None
     series: SeriesCompareMetrics | None = None
     alignment: dict[str, Any] = Field(default_factory=dict)

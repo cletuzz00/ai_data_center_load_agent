@@ -11,3 +11,7 @@ blocking: true
 window_seed: 0
 max_excerpt_points: 50
 reference_capacity_mw: 29.0
+reference_pue: 1.05
+max_pue_delta_for_comparable: 0.15
+# Need enough resampled points for correlation to mean anything.
+min_scored_samples_for_gate: 12

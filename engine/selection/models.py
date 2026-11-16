@@ -38,8 +38,10 @@ class SelectionPolicy(_StrictModel):
     require_electrical_pass: bool = True
     allow_baseline: bool = True
     prefer_lower_objective_error: bool = True
-    prefer_lower_peak_capacity_utilization: bool = True
-    prefer_lower_peak_ramp: bool = True
+    prefer_lower_workload_fit_error: bool = True
+    prefer_higher_plausibility_margin: bool = True
+    prefer_lower_peak_capacity_utilization: bool = False
+    prefer_lower_peak_ramp: bool = False
     prefer_lower_warning_count: bool = True
     use_electrical_score: bool = True
     use_judge_as_tiebreaker: bool = False
@@ -82,6 +84,8 @@ class CandidateComparisonRecord(_StrictModel):
     target_error_percent: float | None = None
     target_error_mw: float | None = None
     objective_score: float | None = None
+    workload_fit_error: float | None = None
+    plausibility_margin: float | None = None
     candidate_hash: str
     iteration: int
     evaluation_id: str

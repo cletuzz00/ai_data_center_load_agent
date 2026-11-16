@@ -229,9 +229,9 @@ class EndToEndRunner:
         if max_iterations is not None:
             cfg = cfg.model_copy(update={"max_iterations": max_iterations})
         if self.measured_validator is not None:
+            # Measured mode must not collapse the multi-candidate search.
             cfg = cfg.model_copy(
                 update={
-                    "stop_when_valid": self.retry_config.stop_when_valid_with_measured,
                     "stop_on_repeated_candidate": False,
                 }
             )
@@ -304,15 +304,37 @@ class EndToEndRunner:
         cfg: OptimizationConfig,
     ) -> EndToEndResult:
         programmer_result = None
+        previous_failure: dict[str, object] | None = None
         for attempt in range(self.retry_config.programmer_retries):
             programmer_result = self.programmer.generate(
                 requirements_result=requirements_result,
-                regenerate=attempt > 0,
+                regenerate=attempt > 0 or previous_failure is not None,
+                previous_failure=previous_failure,
             )
-            if programmer_result.status == "generated":
+            if programmer_result.status != "generated":
+                previous_failure = {
+                    "status": "generation_failed",
+                    "reasons": [
+                        "; ".join(programmer_result.warnings)
+                        or "ProgrammerAgent status is generation_failed"
+                    ],
+                    "program_stderr": "",
+                    "source_code": programmer_result.source_code,
+                }
+                continue
+            smoke = self.executor.smoke_run(spec, programmer_result)
+            if smoke.ok:
+                previous_failure = None
                 break
-        assert programmer_result is not None
-        if programmer_result.status != "generated":
+            previous_failure = {
+                "status": smoke.status,
+                "reasons": list(smoke.reasons),
+                "program_stderr": smoke.program_stderr,
+                "source_code": programmer_result.source_code,
+            }
+            programmer_result = None
+        assert programmer_result is not None or previous_failure is not None
+        if programmer_result is None or programmer_result.status != "generated":
             return EndToEndResult(
                 status="generation_failed",
                 run_id=self.run_id,
@@ -320,7 +342,13 @@ class EndToEndRunner:
                 objective=objective,
                 requirements_result=requirements_result,
                 programmer_result=programmer_result,
-                error_reason="ProgrammerAgent status is generation_failed",
+                error_reason=(
+                    "ProgrammerAgent failed smoke/generation after retries: "
+                    + (
+                        "; ".join(str(r) for r in (previous_failure or {}).get("reasons", []))
+                        or "generation_failed"
+                    )
+                ),
             )
 
         designer_result = self.designer.design(
@@ -350,6 +378,7 @@ class EndToEndRunner:
             judge=self.judge,
             analyzer=self.analyzer,
             pcoder=self.pcoder,
+            designer=self.designer,
         )
         if self.measured_validator is not None:
             orchestrator.set_measured_validator(self.measured_validator)

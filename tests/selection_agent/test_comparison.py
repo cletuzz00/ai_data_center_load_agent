@@ -52,19 +52,24 @@ def test_warnings_break_score_tie() -> None:
     assert winner.candidate_id == "candidate_001"
 
 
-def test_utilization_breaks_tie() -> None:
+def test_utilization_breaks_tie_when_enabled() -> None:
     spec = make_spec()
     evaluations = [
         valid_eval(spec, "baseline", 0, score=100.0, warnings=0, utilization=98.0),
         valid_eval(spec, "candidate_001", 1, score=100.0, warnings=0, utilization=96.0),
     ]
-    records, _ = _records(spec, evaluations)
-    winner = select_best(records, policy())
+    pol = policy(
+        prefer_lower_peak_capacity_utilization=True,
+        prefer_lower_workload_fit_error=False,
+        prefer_higher_plausibility_margin=False,
+    )
+    records, _ = _records(spec, evaluations, pol)
+    winner = select_best(records, pol)
     assert winner is not None
     assert winner.candidate_id == "candidate_001"
 
 
-def test_ramp_breaks_tie() -> None:
+def test_ramp_breaks_tie_when_enabled() -> None:
     spec = make_spec()
     evaluations = [
         valid_eval(
@@ -74,10 +79,33 @@ def test_ramp_breaks_tie() -> None:
             spec, "candidate_002", 2, score=100.0, warnings=0, utilization=96.0, ramp=2.8
         ),
     ]
-    records, _ = _records(spec, evaluations)
-    winner = select_best(records, policy())
+    pol = policy(
+        prefer_lower_peak_ramp=True,
+        prefer_lower_peak_capacity_utilization=False,
+        prefer_lower_workload_fit_error=False,
+        prefer_higher_plausibility_margin=False,
+    )
+    records, _ = _records(spec, evaluations, pol)
+    winner = select_best(records, pol)
     assert winner is not None
     assert winner.candidate_id == "candidate_002"
+
+
+def test_plausibility_margin_breaks_tie() -> None:
+    spec = make_spec()
+    low = valid_eval(spec, "baseline", 0, score=100.0, warnings=0)
+    high = valid_eval(spec, "candidate_001", 1, score=100.0, warnings=0)
+    assert low.electrical_validation is not None
+    assert high.electrical_validation is not None
+    low.electrical_validation.metrics.plausibility_margin = 0.01
+    high.electrical_validation.metrics.plausibility_margin = 0.20
+    low.electrical_validation.metrics.workload_fit_error = 0.0
+    high.electrical_validation.metrics.workload_fit_error = 0.0
+    pol = policy(prefer_higher_plausibility_margin=True)
+    records, _ = _records(spec, [low, high], pol)
+    winner = select_best(records, pol)
+    assert winner is not None
+    assert winner.candidate_id == "candidate_001"
 
 
 def test_stable_candidate_id_tiebreak() -> None:

@@ -11,8 +11,13 @@ from uuid import uuid4
 from agents.designer.models import DesignerResult
 from engine.executor.config import ExecutorConfig, load_executor_config
 from engine.executor.environment import build_safe_env, repo_root
-from engine.executor.models import ExecutionResult, ExecutionStatus
-from engine.executor.reports import resolve_test_counts
+from engine.executor.models import (
+    ExecutionResult,
+    ExecutionStatus,
+    SmokeRunResult,
+    TestFailure,
+)
+from engine.executor.reports import parse_test_failures, resolve_test_counts
 from engine.executor.runner import CommandResult, run_command
 from engine.executor.workspace import (
     collect_output_artifacts,
@@ -25,11 +30,13 @@ from engine.executor.workspace import (
     write_log,
     write_manifest,
 )
+from agents.programmer.contracts import REQUIRED_COLUMNS
 from agents.programmer.fingerprint import spec_hash
 from agents.programmer.models import ProgrammerResult
 from agents.requirements.schema import DataCenterSpec
-from agents.requirements.storage import append_history, utc_now
+from agents.requirements.storage import append_history, run_directory, utc_now
 
+EVENT_SMOKE_RUN_FINISHED = "BASELINE_SMOKE_RUN_FINISHED"
 EVENT_EXECUTOR_STARTED = "EXECUTOR_STARTED"
 EVENT_EXECUTOR_WORKSPACE_PREPARED = "EXECUTOR_WORKSPACE_PREPARED"
 EVENT_PROGRAM_EXECUTED = "PROGRAM_EXECUTED"
@@ -265,6 +272,137 @@ class CodeExecutor:
         )
         return result
 
+    def smoke_run(
+        self,
+        spec: DataCenterSpec,
+        programmer_result: ProgrammerResult,
+    ) -> SmokeRunResult:
+        """Run the baseline program alone, before any tests exist.
+
+        Catches a baseline that crashes or writes no usable CSV early, so the
+        traceback can go back to the Programmer instead of into the optimization
+        loop. Does not run tests and does not decide electrical validity.
+        """
+        started = time.monotonic()
+        smoke_dir = self._next_smoke_dir()
+        workspace = smoke_dir / "workspace"
+        output_path = workspace / PROGRAM_OUTPUT_RELATIVE
+        revision = int(programmer_result.generation_metadata.get("spec_revision", 0))
+        source = _baseline_source(programmer_result)
+
+        def finish(
+            status: str,
+            *,
+            reasons: list[str],
+            program: CommandResult | None = None,
+            missing: list[str] | None = None,
+        ) -> SmokeRunResult:
+            ok = status == "success"
+            result = SmokeRunResult(
+                run_id=self.run_id,
+                smoke_id=smoke_dir.name,
+                ok=ok,
+                status=status,  # type: ignore[arg-type]
+                program_return_code=None if program is None else program.return_code,
+                program_stderr=_truncate(
+                    program.stderr if program else "", self.config.max_log_chars
+                ),
+                load_profile_path=str(output_path) if ok else None,
+                missing_columns=list(missing or []),
+                reasons=reasons,
+                runtime_seconds=time.monotonic() - started,
+                created_at=utc_now(),
+            )
+            (smoke_dir / "smoke_result.json").write_text(
+                result.model_dump_json(indent=2), encoding="utf-8"
+            )
+            self._history(
+                EVENT_SMOKE_RUN_FINISHED,
+                {
+                    "smoke_id": result.smoke_id,
+                    "baseline_generation_id": programmer_result.generation_id,
+                    "status": result.status,
+                    "reasons": reasons,
+                },
+                revision,
+            )
+            return result
+
+        if not source.strip():
+            return finish("executor_error", reasons=["baseline source is empty"])
+        try:
+            ast.parse(source)
+        except SyntaxError as exc:
+            return finish(
+                "executor_error",
+                reasons=[f"baseline source is not valid Python: {exc}"],
+            )
+
+        workspace.mkdir(parents=True, exist_ok=True)
+        (workspace / "outputs").mkdir(parents=True, exist_ok=True)
+        (workspace / "baseline.py").write_text(source, encoding="utf-8")
+        (workspace / "spec.json").write_text(
+            spec.model_dump_json(indent=2), encoding="utf-8"
+        )
+        env = build_safe_env(workspace, pythonpath=self.pythonpath)
+        program = self._run(
+            [
+                sys.executable,
+                "baseline.py",
+                "--spec",
+                "spec.json",
+                "--output",
+                PROGRAM_OUTPUT_RELATIVE,
+            ],
+            cwd=workspace,
+            env=env,
+            timeout_seconds=self.config.program_timeout_seconds,
+        )
+        write_log(smoke_dir / "logs" / "program_stdout.txt", program.stdout)
+        write_log(smoke_dir / "logs" / "program_stderr.txt", program.stderr)
+        if program.timed_out:
+            return finish(
+                "timeout", reasons=["program execution timed out"], program=program
+            )
+        if program.return_code != 0:
+            return finish(
+                "program_failed",
+                reasons=[f"baseline.py exited with return code {program.return_code}"],
+                program=program,
+            )
+        if not is_accepted_output(output_path, smoke_dir):
+            return finish(
+                "program_failed",
+                reasons=["outputs/load_profile.csv is missing or empty"],
+                program=program,
+            )
+        header = output_path.read_text(encoding="utf-8").splitlines()[:1]
+        columns = [c.strip() for c in header[0].split(",")] if header else []
+        missing = [c for c in REQUIRED_COLUMNS if c not in columns]
+        if missing:
+            return finish(
+                "program_failed",
+                reasons=[
+                    "load_profile.csv is missing required columns: "
+                    + ", ".join(missing)
+                ],
+                program=program,
+                missing=missing,
+            )
+        return finish("success", reasons=[], program=program)
+
+    def _next_smoke_dir(self) -> Path:
+        root = run_directory(self.runs_dir, self.run_id) / "smoke"
+        root.mkdir(parents=True, exist_ok=True)
+        numbers = [
+            int(path.name.removeprefix("smoke_"))
+            for path in root.glob("smoke_*")
+            if path.name.removeprefix("smoke_").isdigit()
+        ]
+        target = (root / f"smoke_{max(numbers, default=0) + 1:03d}").resolve()
+        target.mkdir(parents=True, exist_ok=True)
+        return target
+
     def _run(
         self,
         argv: list[str],
@@ -362,6 +500,20 @@ class CodeExecutor:
             tests_passed=counts.passed if counts else None,
             tests_failed=counts.failed if counts else None,
             tests_skipped=counts.skipped if counts else None,
+            test_failures=(
+                [
+                    TestFailure(
+                        test_id=item.test_id,
+                        kind=item.kind,  # type: ignore[arg-type]
+                        error_type=item.error_type,
+                        message=item.message,
+                        origin=item.origin,  # type: ignore[arg-type]
+                    )
+                    for item in parse_test_failures(paths.junit_path)
+                ]
+                if tests is not None
+                else []
+            ),
             output_artifacts=[str(paths.execution_dir / item["path"]) for item in files],
             load_profile_path=load_profile,
             warnings=warnings,
@@ -384,6 +536,7 @@ class CodeExecutor:
         tests_passed: int | None = None,
         tests_failed: int | None = None,
         tests_skipped: int | None = None,
+        test_failures: list[TestFailure] | None = None,
         output_artifacts: list[str] | None = None,
         load_profile_path: str | None = None,
         warnings: list[str],
@@ -407,6 +560,7 @@ class CodeExecutor:
             tests_passed=tests_passed,
             tests_failed=tests_failed,
             tests_skipped=tests_skipped,
+            test_failures=test_failures or [],
             output_artifacts=output_artifacts or [],
             load_profile_path=load_profile_path,
             runtime_seconds=runtime_seconds,

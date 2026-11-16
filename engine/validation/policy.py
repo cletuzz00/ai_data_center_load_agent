@@ -30,6 +30,8 @@ BLOCKING_CODES = frozenset(
         "PUE_MISMATCH",
         "SITE_CAPACITY_EXCEEDED",
         "TOTAL_POWER_EXCEEDS_CAPACITY",
+        "IT_POWER_BELOW_FLEET_IDLE",
+        "IT_POWER_ABOVE_FLEET_MAX",
         "INVALID_POWER_FACTOR",
         "APPARENT_POWER_MISMATCH",
         "REACTIVE_POWER_MISMATCH",
@@ -38,25 +40,39 @@ BLOCKING_CODES = frozenset(
         "INVALID_TIMESTEP",
         "VALIDATION_CHECK_ERROR",
         "INVALID_OVERHEAD_CONFIGURATION",
+        "PROFILE_CONSTANT",
+        "UTILIZATION_TOO_FLAT",
+        "LOAD_FACTOR_OUT_OF_RANGE",
+        "RAMP_FRACTION_OUT_OF_RANGE",
+        "CAPACITY_PINNED",
+        "PROFILE_WHITE_NOISE",
+        "WORKLOAD_MEAN_UTIL_MISMATCH",
     }
 )
 
 # Score category -> (check_name(s), points). All-or-nothing per category.
+# Skipped equation checks do NOT earn points (see scoring.compute_score).
 SCORE_CATEGORIES: dict[str, tuple[tuple[str, ...], float]] = {
-    "data_quality": (("data_quality",), 15.0),
-    "time_axis": (("time_axis",), 10.0),
+    "data_quality": (("data_quality",), 12.0),
+    "time_axis": (("time_axis",), 8.0),
     "gpu": (("gpu",), 10.0),
-    "node": (("node",), 10.0),
-    "it_power": (("it_power",), 10.0),
-    "facility": (("facility",), 15.0),
-    "capacity": (("capacity",), 15.0),
-    "apparent_reactive": (("power_factor", "reactive_power"), 10.0),
+    "node": (("node",), 8.0),
+    "it_power": (("it_power",), 8.0),
+    "fleet_envelope": (("fleet_envelope",), 10.0),
+    "facility": (("facility",), 12.0),
+    "capacity": (("capacity",), 12.0),
+    "plausibility": (("plausibility",), 10.0),
+    "apparent_reactive": (("power_factor", "reactive_power"), 5.0),
     "ramp_rate": (("ramp_rate",), 5.0),
 }
 
-VALIDATOR_VERSION = "electrical_validator_v2"
+VALIDATOR_VERSION = "electrical_validator_v3"
 
-REQUIRED_PROFILE_COLUMNS = PRIMARY_COLUMNS
+REQUIRED_PROFILE_COLUMNS = PRIMARY_COLUMNS + (
+    "gpu_utilization",
+    "gpu_power_w",
+    "node_power_w",
+)
 
 # Alias retained for helpers importing the old name.
 REQUIRED_DETAILED_COLUMNS = DETAILED_COLUMNS

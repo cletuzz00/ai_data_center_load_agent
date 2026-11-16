@@ -54,6 +54,7 @@ def evaluate_readiness(
     _check_positive_int(spec, "timestep_seconds", invalid)
     if spec.max_ramp_mw_per_min is not None and spec.max_ramp_mw_per_min <= 0:
         invalid.append("max_ramp_mw_per_min")
+    _check_workload_model(spec, invalid)
 
     invalid = _unique(invalid)
     conflicts = _unique(conflicts)
@@ -168,6 +169,29 @@ def _check_unit_interval_open_closed(
     value = getattr(spec, field)
     if value is not None and not (0 < value <= 1):
         invalid.append(field)
+
+
+def _check_workload_model(spec: DataCenterSpec, invalid: list[str]) -> None:
+    """Structural checks only. Never invent a model; absence is allowed."""
+    model = spec.workload_model
+    if model is None:
+        return
+    if not model.job_classes:
+        invalid.append("workload_model")
+        return
+    share_sum = sum(float(job.gpu_share) for job in model.job_classes)
+    if share_sum <= 0 or share_sum > 1.0 + 1e-9:
+        invalid.append("workload_model")
+    for job in model.job_classes:
+        if job.mean_duration_seconds <= 0:
+            invalid.append("workload_model")
+            break
+        if (
+            job.arrival_rate_per_hour is not None
+            and job.arrival_rate_per_hour <= 0
+        ):
+            invalid.append("workload_model")
+            break
 
 
 def _unique(values: list[str]) -> list[str]:

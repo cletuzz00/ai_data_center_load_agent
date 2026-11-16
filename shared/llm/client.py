@@ -15,6 +15,8 @@ class OpenAICompatClient:
         max_tokens: int = 4096,
         response_format_json: bool = False,
         api_key: str | None = None,
+        temperature: float = 0.0,
+        seed: int | None = None,
     ) -> None:
         self.model = model
         self.base_url = base_url
@@ -22,6 +24,9 @@ class OpenAICompatClient:
         self.max_tokens = max_tokens
         self.response_format_json = response_format_json
         self.api_key = api_key
+        self.temperature = temperature
+        self.seed = seed
+        self.call_count = 0
 
     @classmethod
     def from_config(cls, config: RoleModelConfig) -> OpenAICompatClient:
@@ -31,6 +36,8 @@ class OpenAICompatClient:
             timeout_seconds=config.timeout_seconds,
             max_tokens=config.max_tokens,
             response_format_json=config.response_format_json,
+            temperature=config.temperature,
+            seed=config.seed,
         )
 
     def complete(self, prompt: str) -> str:
@@ -42,9 +49,15 @@ class OpenAICompatClient:
         payload: dict[str, object] = {
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0,
+            "temperature": self.temperature,
             "max_tokens": self.max_tokens,
         }
+        if self.seed is not None:
+            # A fixed seed would repeat the same sample on every retry, so each
+            # call uses base seed + call index: varied within a run, repeatable
+            # across runs.
+            payload["seed"] = self.seed + self.call_count
+        self.call_count += 1
         if self.response_format_json:
             payload["response_format"] = {"type": "json_object"}
         with httpx.Client(timeout=self.timeout_seconds) as client:

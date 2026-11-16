@@ -32,6 +32,12 @@ class RoleModelConfig(BaseModel):
     timeout_seconds: float = Field(default=120, gt=0)
     max_tokens: int = Field(default=4096, gt=0)
     response_format_json: bool = False
+    # Sampling. temperature 0 repeats the same output for the same prompt, so
+    # code-writing roles need > 0 for retries to produce different candidates.
+    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    # Optional base seed. The client adds its call index, so successive calls
+    # differ while a whole run stays repeatable. None lets the server choose.
+    seed: int | None = None
 
     @property
     def normalized_provider(self) -> str:
@@ -56,6 +62,8 @@ def load_role_config(role: str, path: Path | str | None = None) -> RoleModelConf
         "timeout_seconds": raw_role.get("timeout_seconds", 120),
         "max_tokens": raw_role.get("max_tokens", _ROLE_MAX_TOKENS.get(role, 4096)),
         "response_format_json": raw_role.get("response_format_json", False),
+        "temperature": raw_role.get("temperature", 0.0),
+        "seed": raw_role.get("seed"),
     }
     return RoleModelConfig.model_validate(payload)
 

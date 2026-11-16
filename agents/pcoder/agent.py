@@ -75,6 +75,8 @@ class PCoderAgent:
         programmer_generation_id: str | None = None,
         analysis_source_candidate_id: str | None = None,
         force_mutation: bool = False,
+        variant_mode: bool = False,
+        attempt_history: list[dict] | None = None,
     ) -> PCoderResult:
         generation_id = f"pcoder_{uuid4().hex[:12]}"
         now = utc_now()
@@ -191,6 +193,8 @@ class PCoderAgent:
             analysis_for_prompt,
             max_source_chars=self.max_source_chars,
             force_mutation=mutate,
+            variant_mode=variant_mode,
+            attempt_history=attempt_history,
         )
         self.force_mutation = False
         p_hash = prompt_hash(prompt)

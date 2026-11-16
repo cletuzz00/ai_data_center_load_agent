@@ -139,7 +139,10 @@ def test_i_capacity_exceedance(tmp_path: Path, full_spec: DataCenterSpec) -> Non
 
 
 def test_j_high_capacity_warning(tmp_path: Path, full_spec: DataCenterSpec) -> None:
-    frame = build_consistent_profile(full_spec, utilization=np.full(10, 0.5))
+    # Enough util spread for plausibility; peak still drives the capacity warning.
+    frame = build_consistent_profile(
+        full_spec, utilization=np.linspace(0.35, 0.65, 10)
+    )
     peak = float(frame["total_power_mw"].max())
     # Set capacity so peak is ~97%
     capacity = peak / 0.97
