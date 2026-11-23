@@ -8,7 +8,10 @@ from uuid import uuid4
 
 from agents.designer.contracts import PROMPT_VERSION, REQUIRED_CATEGORIES, REQUIRED_TEST_FILES
 from agents.designer.models import DesignerResult, GeneratedTestFile, TestPlan
-from agents.designer.normalize import remap_bounds_categories_in_plan
+from agents.designer.normalize import (
+    remap_bounds_categories_in_plan,
+    soften_suite_time_dtype_asserts,
+)
 from agents.designer.paths import UnsafeDesignerPathError, safe_relative_path
 from agents.designer.prompt_builder import build_designer_prompt
 from agents.designer.provider import DesignerLLM, load_designer_model_config
@@ -157,6 +160,8 @@ class DesignerAgent:
         )
 
         generation = self.llm.design_tests(prompt)
+        softened_files = soften_suite_time_dtype_asserts(generation.files)
+        generation = generation.model_copy(update={"files": softened_files})
         plan = remap_bounds_categories_in_plan(
             generation.test_plan.model_copy(
                 update={

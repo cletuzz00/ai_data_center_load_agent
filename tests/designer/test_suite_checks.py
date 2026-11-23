@@ -86,3 +86,38 @@ def test_rejects_cwd_relative_baseline_open() -> None:
     ]
     errors = validate_suite_contract(files)
     assert any("../baseline.py" in e or "cwd-relative" in e for e in errors)
+
+
+def test_rejects_brittle_time_seconds_float64_dtype() -> None:
+    files = [
+        GeneratedTestFile(relative_path="tests/conftest.py", content=CONFTEST),
+        GeneratedTestFile(
+            relative_path="tests/test_output_contract.py",
+            content=(
+                "import numpy as np\n"
+                "import pandas as pd\n\n"
+                "def test_output_contract(generate_load_profile, data_center_spec):\n"
+                "    profile = generate_load_profile(data_center_spec)\n"
+                "    assert profile.dtypes['time_seconds'] == np.float64\n"
+            ),
+        ),
+    ]
+    errors = validate_suite_contract(files)
+    assert any("time_seconds" in e and "float64" in e for e in errors)
+
+
+def test_accepts_numeric_time_seconds_dtype_check() -> None:
+    files = [
+        GeneratedTestFile(relative_path="tests/conftest.py", content=CONFTEST),
+        GeneratedTestFile(
+            relative_path="tests/test_output_contract.py",
+            content=(
+                "import numpy as np\n"
+                "import pandas as pd\n\n"
+                "def test_output_contract(generate_load_profile, data_center_spec):\n"
+                "    profile = generate_load_profile(data_center_spec)\n"
+                "    assert np.issubdtype(profile['time_seconds'].dtype, np.number)\n"
+            ),
+        ),
+    ]
+    assert validate_suite_contract(files) == []

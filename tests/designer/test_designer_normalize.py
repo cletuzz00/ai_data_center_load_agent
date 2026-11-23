@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-from agents.designer.models import DesignerGeneration
-from agents.designer.normalize import normalize_designer_payload
+from agents.designer.models import DesignerGeneration, GeneratedTestFile
+from agents.designer.normalize import (
+    normalize_designer_payload,
+    soften_suite_time_dtype_asserts,
+    soften_time_seconds_dtype_asserts,
+)
 from agents.designer.providers.qwen import QwenDesignerLLM
 
 
@@ -86,6 +90,57 @@ def test_normalize_remaps_bounds_mistagged_as_output_contract() -> None:
     assert by_name["time_seconds_monotonic"] == "output_contract"
     assert by_name["utilization_bounds"] == "bounds"
     assert by_name["gpu_power_bounds"] == "bounds"
+
+
+def test_soften_time_seconds_dtype_asserts_rewrites_float64() -> None:
+    src = (
+        "import pandas as pd\n\n"
+        "def test_output_contract(generate_load_profile, data_center_spec):\n"
+        "    profile = generate_load_profile(data_center_spec)\n"
+        "    assert profile.dtypes[\"time_seconds\"] == np.float64\n"
+        "    assert profile.dtypes[\"total_power_mw\"] == np.float64\n"
+    )
+    out = soften_time_seconds_dtype_asserts(src)
+    assert 'np.issubdtype(profile["time_seconds"].dtype, np.number)' in out
+    assert 'profile.dtypes["time_seconds"] == np.float64' not in out
+    assert 'profile.dtypes["total_power_mw"] == np.float64' in out
+    assert "import numpy as np" in out
+
+
+def test_soften_suite_applies_to_files() -> None:
+    files = [
+        GeneratedTestFile(
+            relative_path="tests/test_unit.py",
+            content=(
+                "def test_unit_check(generate_load_profile, data_center_spec):\n"
+                "    profile = generate_load_profile(data_center_spec)\n"
+                "    assert profile['time_seconds'].dtype == np.float64\n"
+            ),
+        )
+    ]
+    softened = soften_suite_time_dtype_asserts(files)
+    assert 'np.issubdtype(profile["time_seconds"].dtype, np.number)' in softened[0].content
+
+
+def test_normalize_payload_softens_file_contents() -> None:
+    payload = {
+        "test_plan": {
+            "baseline_generation_id": "generation_001",
+            "spec_hash": "abc",
+            "tests": [],
+        },
+        "files": [
+            {
+                "relative_path": "tests/test_output_contract.py",
+                "content": (
+                    "import numpy as np\n"
+                    "assert profile.dtypes['time_seconds'] == np.float64\n"
+                ),
+            }
+        ],
+    }
+    generation = DesignerGeneration.model_validate(normalize_designer_payload(payload))
+    assert 'np.issubdtype(profile["time_seconds"].dtype, np.number)' in generation.files[0].content
 
 
 def test_designer_provider_accepts_category_map() -> None:

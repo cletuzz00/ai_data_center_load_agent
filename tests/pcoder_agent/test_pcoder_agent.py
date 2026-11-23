@@ -81,6 +81,46 @@ def test_b_no_change_skips_llm(tmp_path: Path) -> None:
     assert not (candidates_root(tmp_path, agent.run_id) / "candidate_001").exists()
 
 
+def test_b2_no_change_still_generates_in_variant_mode(tmp_path: Path) -> None:
+    spec = make_spec()
+    analysis = make_analysis(
+        spec, recommended_next_action="no_change_needed", candidate_state="valid"
+    )
+    llm = MockPCoderLLM()
+    agent = _agent(tmp_path, llm)
+    result = agent.generate_improved_code(
+        spec,
+        BASELINE_SOURCE,
+        analysis,
+        source_candidate_id="baseline",
+        programmer_generation_id="generation_001",
+        variant_mode=True,
+    )
+    assert result.status == "generated"
+    assert llm.calls == 1
+    assert "VARIANT MODE" in llm.prompts[0]
+
+
+def test_b3_no_change_still_generates_with_force_mutation(tmp_path: Path) -> None:
+    spec = make_spec()
+    analysis = make_analysis(
+        spec, recommended_next_action="no_change_needed", candidate_state="valid"
+    )
+    llm = MockPCoderLLM()
+    agent = _agent(tmp_path, llm)
+    result = agent.generate_improved_code(
+        spec,
+        BASELINE_SOURCE,
+        analysis,
+        source_candidate_id="baseline",
+        programmer_generation_id="generation_001",
+        force_mutation=True,
+    )
+    assert result.status == "generated"
+    assert llm.calls == 1
+    assert "FORCE MUTATION" in llm.prompts[0]
+
+
 # --- TEST C — baseline immutability ---
 def test_c_baseline_immutability(tmp_path: Path) -> None:
     spec = make_spec()

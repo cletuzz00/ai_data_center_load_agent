@@ -116,5 +116,9 @@ system_instructions: |
     generate_load_profile must be a callable.
   - test_unit.py: call generate_load_profile(data_center_spec); assert a
     non-empty pandas.DataFrame; assert required primary columns exist.
+  - Do NOT assert exact dtypes with `profile.dtypes["time_seconds"] == np.float64`
+    (or `== float`). Integer time axes are valid. Prefer:
+    `assert np.issubdtype(profile["time_seconds"].dtype, np.number)`.
+    Power columns, if dtype-checked, may use `np.floating`.
 
   Do not return tests_passed.

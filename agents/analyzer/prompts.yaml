@@ -35,6 +35,10 @@ system_instructions: |
   - weakening or deleting tests
   - blindly clamping total_power_mw to site_capacity_mw without fixing the physical cause
 
+  When ELECTRICAL VALIDATION includes plausibility_repair_hints, prefer those numeric
+  targets (lag-1 autocorr, utilization std, load-factor band, workload mean util) over
+  vague "add variation" advice. Do not recommend changing validator thresholds.
+
 evidence_authority: |
   Highest authority first:
   1. DataCenterSpec

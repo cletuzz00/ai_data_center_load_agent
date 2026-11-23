@@ -135,7 +135,13 @@ class PCoderAgent:
             )
             return result
 
-        if analysis.recommended_next_action == "no_change_needed":
+        mutate = force_mutation or self.force_mutation
+        # Variant / force-mutation must still call the LLM even when Analyzer says
+        # the current profile needs no repair (collect distinct valid candidates).
+        if (
+            analysis.recommended_next_action == "no_change_needed"
+            and not (variant_mode or mutate)
+        ):
             return PCoderResult(
                 run_id=self.run_id,
                 candidate_id="none",
@@ -186,7 +192,6 @@ class PCoderAgent:
         analysis_for_prompt = analysis.model_copy(
             update={"improvement_actions": kept_actions}
         )
-        mutate = force_mutation or self.force_mutation
         prompt = build_pcoder_prompt(
             spec,
             source_candidate,
