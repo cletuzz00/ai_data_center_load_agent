@@ -108,7 +108,11 @@ class OptimizationHistory:
             "payload": enriched,
         }
         with self.path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(record) + "\n")
+            # Reuse requirements history encoder so nested Pydantic models
+            # (e.g. WorkloadModel in payloads) serialize cleanly.
+            from agents.requirements.storage import _json_default
+
+            handle.write(json.dumps(record, default=_json_default) + "\n")
 
     def read(self) -> list[dict[str, Any]]:
         if not self.path.is_file():

@@ -85,7 +85,7 @@ class RequirementsAgent:
             self.runs_dir,
             state.run_id,
             EVENT_EXTRACTION_RESULT,
-            extraction.model_dump(),
+            extraction.model_dump(mode="json"),
             state.revision_number,
         )
 
@@ -126,7 +126,7 @@ class RequirementsAgent:
                 self.runs_dir,
                 state.run_id,
                 EVENT_VALIDATION_RESULT,
-                readiness.model_dump(),
+                readiness.model_dump(mode="json"),
                 state.revision_number,
             )
             append_history(
@@ -150,14 +150,14 @@ class RequirementsAgent:
             self.runs_dir,
             state.run_id,
             EVENT_VALIDATION_RESULT,
-            readiness.model_dump(),
+            readiness.model_dump(mode="json"),
             state.revision_number,
         )
         append_history(
             self.runs_dir,
             state.run_id,
             EVENT_COMMUNICATOR_REVIEW,
-            review.model_dump(),
+            review.model_dump(mode="json"),
             state.revision_number,
         )
 
@@ -211,7 +211,7 @@ class RequirementsAgent:
             self.runs_dir,
             state.run_id,
             EVENT_REQUIREMENTS_READY,
-            {"spec": state.spec.model_dump()},
+            {"spec": state.spec.model_dump(mode="json")},
             state.revision_number,
         )
         return RequirementsAgentResult(

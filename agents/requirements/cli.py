@@ -35,7 +35,7 @@ def print_result(result) -> None:
             print(f"  - {question}")
     if result.spec is not None:
         print("spec:")
-        for name, value in result.spec.model_dump().items():
+        for name, value in result.spec.model_dump(mode="json").items():
             if value is not None:
                 print(f"  {name}={value}")
 

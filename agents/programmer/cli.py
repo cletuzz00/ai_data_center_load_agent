@@ -52,7 +52,7 @@ def main() -> None:
     )
     result = agent.generate(spec, regenerate=args.regenerate)
     print("spec:")
-    for name, value in spec.model_dump().items():
+    for name, value in spec.model_dump(mode="json").items():
         if value is not None:
             print(f"  {name}={value}")
     print(f"spec_hash={spec_hash(spec)}")

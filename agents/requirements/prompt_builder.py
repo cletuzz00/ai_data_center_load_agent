@@ -31,7 +31,7 @@ def build_requirements_prompt(
     prompts = templates or load_prompt_templates()
     confirmed = {
         name: value
-        for name, value in current_state.spec.model_dump().items()
+        for name, value in current_state.spec.model_dump(mode="json").items()
         if value is not None and name in current_state.field_sources
     }
     assumptions = [
@@ -48,7 +48,7 @@ def build_requirements_prompt(
         "### CANONICAL SCHEMA FIELDS",
         ", ".join(schema.model_fields.keys()),
         "### CURRENT CANONICAL SPECIFICATION",
-        _dump(current_state.spec.model_dump()),
+        _dump(current_state.spec.model_dump(mode="json")),
         "### KNOWN USER-CONFIRMED VALUES",
         _dump(confirmed) if confirmed else "(none)",
         "### PROPOSED ASSUMPTIONS",
@@ -80,7 +80,7 @@ def build_communicator_prompt(
     prompts = templates or load_prompt_templates()
     confirmed = {
         name: value
-        for name, value in current_state.spec.model_dump().items()
+        for name, value in current_state.spec.model_dump(mode="json").items()
         if value is not None and name in current_state.field_sources
     }
     sections = [
@@ -88,7 +88,7 @@ def build_communicator_prompt(
         "### CHECKLIST STATUS",
         "Deterministic readiness checklist PASSED. All required fields are present and valid.",
         "### VALIDATED DATACENTERSPEC",
-        _dump(spec.model_dump()),
+        _dump(spec.model_dump(mode="json")),
         "### KNOWN USER-CONFIRMED VALUES",
         _dump(confirmed) if confirmed else "(none)",
         "### ORIGINAL USER REQUEST",
