@@ -50,15 +50,20 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=None,
         help=(
-            "Measured CSV for holdout realism validation + Analyzer feedback "
-            "(not a generative prior). Requires --measured-manifest."
+            "Optional legacy single measured CSV (with --measured-manifest). "
+            "The multi-dataset measured library is on by default."
         ),
     )
     parser.add_argument(
         "--measured-manifest",
         type=Path,
         default=None,
-        help="Measured manifest YAML (e.g. datasets/frontier/manifest.yaml).",
+        help="Legacy measured manifest YAML (e.g. datasets/frontier/manifest.yaml).",
+    )
+    parser.add_argument(
+        "--no-measured-library",
+        action="store_true",
+        help="Disable the always-on measured library soft guide.",
     )
     return parser.parse_args()
 
@@ -204,6 +209,7 @@ def _run_end_to_end(args: argparse.Namespace) -> None:
         models_config_path=args.models_config,
         measured_dataset=args.measured_dataset,
         measured_manifest=args.measured_manifest,
+        enable_measured_library=not args.no_measured_library,
     )
     if args.message:
         print_end_to_end(

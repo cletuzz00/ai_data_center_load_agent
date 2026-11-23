@@ -118,13 +118,20 @@ class OptimizationOrchestrator:
             runs_dir=runs_dir,
             run_id=self.run_id,
         )
-        self.measured_validator = None  # set via set_measured_validator()
+        self.measured_validator = None  # legacy single-dataset
+        self.measured_library = None  # set via set_measured_library()
 
     def set_measured_validator(self, validator) -> None:
         """Optional MeasuredRealismValidator used during candidate evaluation."""
         self.measured_validator = validator
         if hasattr(self.evaluator, "measured_validator"):
             self.evaluator.measured_validator = validator
+
+    def set_measured_library(self, library) -> None:
+        """Always-on MeasuredLibrary soft guide (never hard-blocks)."""
+        self.measured_library = library
+        if hasattr(self.evaluator, "measured_library"):
+            self.evaluator.measured_library = library
 
     def run(
         self,

@@ -25,3 +25,8 @@ split:
   train_role: train
   holdout_role: holdout
 feature_version: measured_features_v1
+site_capacity_mw: 29.0
+reference_pue: 1.05
+workload_tags: [hpc_facility, training, mixed]
+peer_kind: power
+shape_only: false

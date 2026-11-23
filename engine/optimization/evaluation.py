@@ -61,6 +61,7 @@ class CandidateEvaluator:
         analyzer: AnalyzerAgent,
         objective_evaluator: ObjectiveEvaluator | None = None,
         measured_validator: MeasuredRealismValidator | None = None,
+        measured_library: object | None = None,
         runs_dir: str = "runs",
         run_id: str | None = None,
     ) -> None:
@@ -69,6 +70,8 @@ class CandidateEvaluator:
         self.judge = judge
         self.analyzer = analyzer
         self.objective_evaluator = objective_evaluator or ObjectiveEvaluator()
+        # Prefer always-on MeasuredLibrary; fall back to single-dataset validator.
+        self.measured_library = measured_library
         self.measured_validator = measured_validator
         self.runs_dir = runs_dir
         self.run_id = run_id or uuid4().hex
@@ -204,13 +207,14 @@ class CandidateEvaluator:
         execution: ExecutionResult,
         warnings: list[str],
     ) -> MeasuredValidationResult | None:
-        if self.measured_validator is None:
+        scorer = self.measured_library or self.measured_validator
+        if scorer is None:
             return None
         if not execution.load_profile_path:
             warnings.append("measured validation skipped: missing load_profile_path")
             return None
         try:
-            return self.measured_validator.validate(
+            return scorer.validate(
                 execution.load_profile_path,
                 spec=spec,
                 candidate_label=execution.load_profile_path,
@@ -413,7 +417,40 @@ def synthetic_analysis_result(
                 )
             )
         if next_action == "no_change_needed":
-            next_action = "repair_candidate"
+            next_action = "improve_candidate"
+    elif measured is not None and measured.soft_guide and measured.repair_hints:
+        root_causes.append(
+            RootCause(
+                id="RC_MEASURED_SOFT",
+                category="other",
+                severity="medium",
+                description=(
+                    f"Measured library soft guide: best peer="
+                    f"{measured.best_peer_id}, distance="
+                    f"{measured.measured_best_distance}"
+                ),
+                evidence=[
+                    f"peers={[p.dataset_id for p in measured.peers if p.selected]}",
+                    measured.message,
+                ],
+                related_violation_codes=[],
+            )
+        )
+        for index, hint in enumerate(measured.repair_hints[:5], start=1):
+            actions.append(
+                ImprovementAction(
+                    id=f"IA_MEASURED_SOFT_{index}",
+                    priority=index,
+                    category="other",
+                    description=hint,
+                    rationale="Measured library soft guide (non-blocking)",
+                    addresses_root_causes=["RC_MEASURED_SOFT"],
+                    expected_effect="Lower measured peer distance while keeping Layer-1 pass",
+                    risk="low",
+                    verification=["measured peer distance improves"],
+                )
+            )
+        # Soft guide must not force repair; variant/selection policies decide next steps.
     if execution.status == "tests_failed":
         root_causes.append(
             RootCause(

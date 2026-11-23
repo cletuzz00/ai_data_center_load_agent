@@ -3,8 +3,9 @@
 Skips Pipeline.continue_from_ready (one-shot eval/PCoder) so the baseline is
 evaluated only inside OptimizationOrchestrator.
 
-When --measured-* flags are set, measured data is used for holdout realism
-validation + Analyzer feedback (not as a generative prior).
+The measured library is on by default (soft guide vs in-repo peers; never
+hard-blocks). Optional --measured-* still attaches a legacy single-dataset
+validator. Use --no-measured-library to disable the library.
 An outer repair loop retries programmer/designer/optimization until selection
 succeeds or restart/wall-clock budgets are exhausted.
 """
@@ -25,6 +26,8 @@ from engine.finalization.finalizer import Finalizer
 from agents.judge.agent import JudgeAgent
 from agents.judge.provider import JudgeLLM
 from shared.llm.factory import build_designer_llm, build_programmer_llm
+from engine.measured.library import MeasuredLibrary
+from engine.measured.library_config import load_measured_library_config
 from engine.measured.validation_config import (
     PipelineRetryConfig,
     load_pipeline_retry_config,
@@ -76,6 +79,8 @@ class EndToEndRunner:
         executor: CodeExecutor | None = None,
         measured_dataset: Path | str | None = None,
         measured_manifest: Path | str | None = None,
+        measured_library: MeasuredLibrary | None = None,
+        enable_measured_library: bool = True,
     ) -> None:
         self.runs_dir = runs_dir
         self.run_id = run_id or uuid4().hex
@@ -87,6 +92,7 @@ class EndToEndRunner:
         self.measured_dataset = measured_dataset
         self.measured_manifest = measured_manifest
         self.measured_validator: MeasuredRealismValidator | None = None
+        self.measured_library: MeasuredLibrary | None = None
         self._measured_meta: dict[str, object] | None = None
         if measured_dataset is not None or measured_manifest is not None:
             if measured_dataset is None or measured_manifest is None:
@@ -103,6 +109,22 @@ class EndToEndRunner:
                 "score_timestep_seconds": self.measured_validator.score_timestep,
                 "source_csv": self.measured_validator.manifest.source_csv,
             }
+        library_cfg = load_measured_library_config()
+        if measured_library is not None:
+            self.measured_library = measured_library
+        elif enable_measured_library and library_cfg.enabled:
+            self.measured_library = MeasuredLibrary(config=library_cfg)
+        if self.measured_library is not None:
+            meta = dict(self._measured_meta or {})
+            meta.update(
+                {
+                    "mode": "measured_library_soft_guide",
+                    "library_enabled": True,
+                    "registry_path": library_cfg.registry_path,
+                    "max_peers": library_cfg.max_peers,
+                }
+            )
+            self._measured_meta = meta
         self.requirements = RequirementsAgent(
             llm=requirements_llm,
             communicator=communicator_llm,
@@ -228,8 +250,8 @@ class EndToEndRunner:
         )
         if max_iterations is not None:
             cfg = cfg.model_copy(update={"max_iterations": max_iterations})
-        if self.measured_validator is not None:
-            # Measured mode must not collapse the multi-candidate search.
+        if self.measured_library is not None or self.measured_validator is not None:
+            # Measured soft-guide must not collapse the multi-candidate search.
             cfg = cfg.model_copy(
                 update={
                     "stop_on_repeated_candidate": False,
@@ -380,6 +402,8 @@ class EndToEndRunner:
             pcoder=self.pcoder,
             designer=self.designer,
         )
+        if self.measured_library is not None:
+            orchestrator.set_measured_library(self.measured_library)
         if self.measured_validator is not None:
             orchestrator.set_measured_validator(self.measured_validator)
 

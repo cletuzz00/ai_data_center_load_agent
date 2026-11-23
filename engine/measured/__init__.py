@@ -23,10 +23,12 @@ from engine.measured.resample import (
     resolve_score_timestep,
 )
 from engine.measured.split import chronological_split
+from engine.measured.library import MeasuredLibrary
 from engine.measured.validator import MeasuredRealismValidator
 
 __all__ = [
     "MeasuredDatasetManifest",
+    "MeasuredLibrary",
     "MeasuredRealismValidator",
     "MeasuredValidationResult",
     "ProfileFeatures",

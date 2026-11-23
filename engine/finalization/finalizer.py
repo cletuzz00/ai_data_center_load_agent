@@ -292,6 +292,23 @@ class Finalizer:
             "spec_hash": electrical.spec_hash,
         }
         _write_json(tmp_dir / "metrics.json", metrics_payload)
+        measured = evaluation.measured_validation
+        if measured is not None:
+            _write_json(
+                tmp_dir / "measured_library.json",
+                {
+                    "soft_guide": measured.soft_guide,
+                    "blocking": measured.blocking,
+                    "passed": measured.passed,
+                    "code": measured.code,
+                    "message": measured.message,
+                    "best_peer_id": measured.best_peer_id,
+                    "measured_best_distance": measured.measured_best_distance,
+                    "peers": [p.model_dump(mode="json") for p in measured.peers],
+                    "repair_hints": measured.repair_hints,
+                    "notes": measured.notes,
+                },
+            )
         _write_json(
             tmp_dir / "metrics_detailed.json",
             {

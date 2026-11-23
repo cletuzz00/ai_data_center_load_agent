@@ -40,6 +40,7 @@ class SelectionPolicy(_StrictModel):
     prefer_lower_objective_error: bool = True
     prefer_lower_workload_fit_error: bool = True
     prefer_higher_plausibility_margin: bool = True
+    prefer_lower_measured_distance: bool = True
     prefer_lower_peak_capacity_utilization: bool = False
     prefer_lower_peak_ramp: bool = False
     prefer_lower_warning_count: bool = True
@@ -86,6 +87,7 @@ class CandidateComparisonRecord(_StrictModel):
     objective_score: float | None = None
     workload_fit_error: float | None = None
     plausibility_margin: float | None = None
+    measured_best_distance: float | None = None
     candidate_hash: str
     iteration: int
     evaluation_id: str

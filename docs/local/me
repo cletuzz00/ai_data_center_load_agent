@@ -1,0 +1,10 @@
+sudo apt update
+sudo apt install -y python3-venv python3-pip git
+
+mkdir -p ~/llm && cd ~/llm
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -U pip
+
+# Recent wheel; Blackwell may need a new vLLM
+pip install vllm

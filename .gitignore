@@ -8,4 +8,4 @@ runs/*
 !runs/.gitkeep
 outputs/*.csv
 reference_repos/
-me
+datasets/

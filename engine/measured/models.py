@@ -9,7 +9,15 @@ from pydantic import BaseModel, ConfigDict, Field
 FEATURE_VERSION = "measured_features_v1"
 
 DatasetRole = Literal["train", "holdout", "prior", "full"]
-DatasetFormat = Literal["frontier_v1", "canonical_v1"]
+DatasetFormat = Literal[
+    "frontier_v1",
+    "canonical_v1",
+    "m100_v1",
+    "mit_v1",
+    "google_util_v1",
+    "summit_nodes_v1",
+]
+PeerKind = Literal["power", "shape", "partial"]
 
 
 class _StrictModel(BaseModel):
@@ -35,6 +43,53 @@ class MeasuredDatasetManifest(_StrictModel):
     notes: list[str] = Field(default_factory=list)
     split: MeasuredSplitConfig
     feature_version: str = FEATURE_VERSION
+    # Library metadata (optional; registry may override).
+    site_capacity_mw: float | None = None
+    reference_pue: float | None = None
+    workload_tags: list[str] = Field(default_factory=list)
+    peer_kind: PeerKind = "power"
+    shape_only: bool = False
+
+
+class RegistryEntry(_StrictModel):
+    """One dataset in the always-on measured library."""
+
+    dataset_id: str
+    manifest: str
+    enabled: bool = True
+    site_capacity_mw: float | None = None
+    reference_pue: float | None = None
+    workload_tags: list[str] = Field(default_factory=list)
+    peer_kind: PeerKind = "power"
+    shape_only: bool = False
+    weight: float = 1.0
+
+
+class MeasuredLibraryConfig(_StrictModel):
+    """Always-on soft measured library policy."""
+
+    enabled: bool = True
+    registry_path: str = "datasets/registry.yaml"
+    max_peers: int = 3
+    min_similarity: float = 0.15
+    always_include_shape_peers: bool = True
+    capacity_log_weight: float = 1.0
+    pue_weight: float = 0.5
+    workload_tag_weight: float = 0.75
+    hint_distance_threshold: float = 1.5
+    absolute_mw_capacity_ratio: float = 2.0
+    window_seed: int = 0
+    max_excerpt_points: int = 50
+
+
+class PeerScore(_StrictModel):
+    dataset_id: str
+    similarity: float
+    realism_distance: float | None = None
+    shape_only: bool = False
+    peer_kind: PeerKind = "power"
+    selected: bool = False
+    notes: list[str] = Field(default_factory=list)
 
 
 class ProfileFeatures(_StrictModel):
@@ -118,7 +173,10 @@ class MeasuredValidationConfig(_StrictModel):
 
 
 class MeasuredValidationResult(_StrictModel):
-    """Deterministic measured-realism outcome for one candidate profile."""
+    """Deterministic measured-realism outcome for one candidate profile.
+
+    Library soft-guide mode always sets blocking=False and passed=True.
+    """
 
     passed: bool
     blocking: bool = True
@@ -129,6 +187,7 @@ class MeasuredValidationResult(_StrictModel):
     absolute_mw_gated: bool = False
     comparable: bool = False
     reference_only: bool = False
+    soft_guide: bool = False
     realism_score: RealismScore | None = None
     series: SeriesCompareMetrics | None = None
     alignment: dict[str, Any] = Field(default_factory=dict)
@@ -136,3 +195,6 @@ class MeasuredValidationResult(_StrictModel):
     notes: list[str] = Field(default_factory=list)
     message: str = ""
     candidate_label: str | None = None
+    best_peer_id: str | None = None
+    measured_best_distance: float | None = None
+    peers: list[PeerScore] = Field(default_factory=list)

@@ -259,13 +259,29 @@ def _measured_payload(measured: MeasuredValidationResult | None) -> dict:
         "enabled": True,
         "passed": measured.passed,
         "blocking": measured.blocking,
+        "soft_guide": measured.soft_guide,
         "code": measured.code,
         "message": measured.message,
         "dataset_id": measured.dataset_id,
+        "best_peer_id": measured.best_peer_id,
+        "measured_best_distance": measured.measured_best_distance,
         "scale_ratio": measured.scale_ratio,
         "absolute_mw_gated": measured.absolute_mw_gated,
+        "comparable": measured.comparable,
+        "reference_only": measured.reference_only,
         "realism_distance": None if score is None else score.realism_distance,
         "components": components,
+        "peers": [
+            {
+                "dataset_id": p.dataset_id,
+                "similarity": p.similarity,
+                "realism_distance": p.realism_distance,
+                "shape_only": p.shape_only,
+                "peer_kind": p.peer_kind,
+                "selected": p.selected,
+            }
+            for p in measured.peers
+        ],
         "series": None
         if series is None
         else {
