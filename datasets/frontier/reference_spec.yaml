@@ -1,5 +1,5 @@
 dataset_id: frontier_2023
-project_name: ORNL Frontier
+project_name: ORNL Frontier (HPE–Cray EX)
 site_capacity_mw: 29.0
 number_of_nodes: 9408
 gpus_per_node: 4
@@ -18,6 +18,29 @@ duration_hours: null
 timestep_seconds: 600
 max_ramp_mw_per_min: null
 random_seed: null
+architecture:
+  compute_racks: 74
+  blades_per_rack: 64
+  nodes_per_blade: 2
+  cpus_per_node: 1
+  flash_memory_tb_per_node: 4
+  coolant_distribution_units: 25
+  paper_node_count: 9402
+  olcf_node_count: 9408
+published_operation:
+  draw_mw_range: [8.0, 30.0]
+  mean_total_mw: 12.2
+  idle_total_mw: 8.5
+  peak_total_mw: 28.5
+  mean_accessory_mw: 0.6
+  idle_accessory_mw: 0.5
+  peak_accessory_mw: 1.1
+  mean_pue: 1.05
+  pue_typical_band: [1.03, 1.08]
+  waste_heat_water_c: [30.0, 38.0]
+  cooling_loop_flow_l_per_min: [9000, 22700]
+  heat_capture_fraction: [0.97, 0.99]
+  sampling: every_10_min_calendar_year_2023
 train_derived:
   mean_total_mw: 12.039816799104338
   max_total_mw: 28.492
@@ -29,9 +52,14 @@ train_derived:
   n_samples_train: 36621
 provenance:
   architecture_source: OLCF Frontier architecture / system pages
-  telemetry_source: 'Scientific Data 2024: Energy dataset of Frontier supercomputer'
+  telemetry_source: Scientific Data 2024 — Energy dataset of Frontier supercomputer for waste heat recovery
+  paper_doi: 10.1038/s41597-024-03913-w
+  paper_pdf: datasets/frontier/s41597-024-03913-w.pdf
+  figshare_doi: 10.6084/m9.figshare.24391240
   notes:
-  - Rated peak power ~29 MW; 74 compute racks; ~9408 nodes.
-  - 'Each node: 1 AMD EPYC CPU + 4 MI250X GPUs (8 GCDs).'
-  - 2023 measured mean total ~12.2 MW, peak ~28.5 MW, accessory ~0.6 MW.
-  - cooling_power_mw mapping is Overall_WasteHeat (thermal proxy).
+    - Rated peak power ~29 MW; 74 compute racks; OLCF cites ~9408 nodes (paper text uses 9402).
+    - Each node: 1 CPU + 4 GPUs (MI250X / 8 GCDs per OLCF) + 4 TB flash.
+    - 2023 measured mean total ~12.2 MW, idle ~8.5 MW, peak ~28.5 MW; accessory mean ~0.6 MW.
+    - Average PUE ~1.05 (typically 1.03–1.08); evaporative towers preferred over mechanical chillers.
+    - cooling_power_mw mapping is Overall_WasteHeat (thermal proxy from coolant ΔT×flow), not metered electrical cooling.
+    - Coolant temperature/flow columns exist in the release but are ignored in Phase-1 library scoring.

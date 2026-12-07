@@ -8,4 +8,8 @@ runs/*
 !runs/.gitkeep
 outputs/*.csv
 reference_repos/
-datasets/
+
+# Measured library: track manifests, reference specs, and paper PDFs.
+# Ignore telemetry CSVs (Summit day file alone is ~111MB > GitHub's 100MB limit).
+datasets/*.csv
+datasets/**/*.csv

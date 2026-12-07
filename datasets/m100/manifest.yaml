@@ -1,0 +1,25 @@
+dataset_id: m100_2022
+source_csv: datasets/m100/validation_table_15.csv
+source_sha256: null
+format: m100_v1
+timestep_seconds: 900
+timezone_note: UTC timestamps in source
+units:
+  power: kW_in_source_mapped_to_MW
+notes:
+  - Tot_ict mapped to it_power_mw (kW/1000).
+  - cooling_power_mw = (Tot_chiller + Tot_cdz + Tot_qpompe) / 1000.
+  - total_power_mw = it + cooling.
+  - Extract of M100 ExaData validation table 15 (not full 49.9 TB corpus); ~980+ node Tier-0 system.
+  - Paper PDF datasets/m100/s41597-023-02174-3.pdf (DOI 10.1038/s41597-023-02174-3); see reference_spec.yaml.
+split:
+  strategy: chronological
+  train_end_exclusive: "2022-06-01T00:00:00"
+  train_role: train
+  holdout_role: holdout
+feature_version: measured_features_v1
+site_capacity_mw: 1.6
+reference_pue: 1.4
+workload_tags: [hpc_facility, training, mixed]
+peer_kind: power
+shape_only: false

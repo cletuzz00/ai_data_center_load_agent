@@ -19,6 +19,7 @@ notes:
   - cooling_power_mw is Overall_WasteHeat (heat-rejection proxy), not metered electrical cooling.
   - Coolant temperature/flow columns are ignored in Phase 1.
   - Overall-average Coolant Return Temp has dirty string dtypes in the source file.
+  - Paper PDF datasets/frontier/s41597-024-03913-w.pdf (DOI 10.1038/s41597-024-03913-w); see reference_spec.yaml.
 split:
   strategy: chronological
   train_end_exclusive: "2023-10-01T00:00:00"

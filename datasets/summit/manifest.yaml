@@ -1,0 +1,25 @@
+dataset_id: summit_20200101_nodes
+source_csv: datasets/summit/20200101.csv
+source_sha256: null
+format: summit_nodes_v1
+timestep_seconds: 10
+timezone_note: UTC
+units:
+  power: W_per_node_summed_to_MW
+notes:
+  - Partial Summit slice (~34 hosts for one day), not full facility.
+  - node_input_power_w summed across hosts per timestamp -> total_power_mw.
+  - Treat as shape/partial peer; exclude absolute MW vs large user sites.
+  - Full Summit (SC ’21): 4626 nodes, 6×V100 + 2×Power9/node, peak ~13 MW, idle ~2.5 MW, PUE ~1.11–1.22.
+  - Paper PDF datasets/summit/summit_power.pdf; see reference_spec.yaml.
+split:
+  strategy: chronological
+  train_end_exclusive: "2020-01-01T12:00:00"
+  train_role: train
+  holdout_role: holdout
+feature_version: measured_features_v1
+site_capacity_mw: 0.05
+reference_pue: null
+workload_tags: [node_level_hpc, training, hpc_facility]
+peer_kind: partial
+shape_only: true
