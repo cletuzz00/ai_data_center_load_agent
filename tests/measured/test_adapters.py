@@ -42,6 +42,28 @@ def test_google_util_shape_proxy() -> None:
     assert float(frame["total_power_mw"].max()) <= 1.0
 
 
+def test_last_power_kw_to_mw_and_zero_prefix(tmp_path: Path) -> None:
+    # Leading zeros (Hawk-style) + kW → MW + unix epoch → timestamp.
+    rows = [
+        {"timestamp_secs": 1_700_000_000, "measured_kW": 0.0},
+        {"timestamp_secs": 1_700_000_060, "measured_kW": 0.0},
+        {"timestamp_secs": 1_700_000_120, "measured_kW": 3450.0},
+        {"timestamp_secs": 1_700_000_180, "measured_kW": 3600.0},
+    ]
+    path = tmp_path / "last_tiny.csv"
+    pd.DataFrame(rows).to_csv(path, index=False)
+    frame = load_measured_profile(path, format="last_power_v1")
+    assert len(frame) == 2
+    assert "timestamp" in frame.columns
+    assert float(frame["total_power_mw"].iloc[0]) == 3.45
+    assert float(frame["total_power_mw"].iloc[1]) == 3.6
+    assert float(frame["time_seconds"].iloc[0]) == 0.0
+    assert float(frame["time_seconds"].iloc[1]) == 60.0
+    # Inference path
+    inferred = load_measured_profile(path)
+    assert len(inferred) == 2
+
+
 def test_summit_host_sum(tmp_path: Path) -> None:
     # Tiny fixture instead of the 112MB day file.
     rows = []

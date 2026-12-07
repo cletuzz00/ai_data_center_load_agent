@@ -1,0 +1,27 @@
+dataset_id: last_hawk_2023
+source_csv: datasets/llnl_last/Hawk_power_15_min.csv
+source_sha256: null
+format: last_power_v1
+timestep_seconds: 900
+timezone_note: unix epoch seconds (UTC) as published in LAST Power-Provisioning Dataset
+units:
+  power: kW_in_source_mapped_to_MW
+column_map:
+  timestamp_secs: timestamp
+  measured_kW: total_power_mw
+notes:
+  - Total-only facility power; ~1500 leading zero rows dropped by last_power_v1 loader.
+  - site_capacity_mw uses provisioned 3.45 MW (TDP 4.49 MW; hardware-overprovisioned).
+  - Held-out eval target — not registered in datasets/registry.yaml.
+  - Upstream README datasets/llnl_last/README.md; ICS'25 LAST Power-Provisioning paper.
+split:
+  strategy: chronological
+  train_end_exclusive: "2023-08-01T00:00:00"
+  train_role: train
+  holdout_role: holdout
+feature_version: measured_features_v1
+site_capacity_mw: 3.45
+reference_pue: null
+workload_tags: [hpc_facility, training, mixed]
+peer_kind: power
+shape_only: false

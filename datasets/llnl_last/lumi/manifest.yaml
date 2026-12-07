@@ -1,0 +1,26 @@
+dataset_id: last_lumi_2023_2024
+source_csv: datasets/llnl_last/Lumi_power_10_min.csv
+source_sha256: null
+format: last_power_v1
+timestep_seconds: 600
+timezone_note: unix epoch seconds (UTC) as published in LAST Power-Provisioning Dataset
+units:
+  power: kW_in_source_mapped_to_MW
+column_map:
+  timestamp_secs: timestamp
+  measured_kW: total_power_mw
+notes:
+  - Total-only Lumi-G GPU partition + network power (per LAST paper Table 2).
+  - Held-out eval target — not registered in datasets/registry.yaml.
+  - Upstream README datasets/llnl_last/README.md; ICS'25 LAST Power-Provisioning paper.
+split:
+  strategy: chronological
+  train_end_exclusive: "2024-01-01T00:00:00"
+  train_role: train
+  holdout_role: holdout
+feature_version: measured_features_v1
+site_capacity_mw: 7.973
+reference_pue: null
+workload_tags: [hpc_facility, training, mixed]
+peer_kind: power
+shape_only: false

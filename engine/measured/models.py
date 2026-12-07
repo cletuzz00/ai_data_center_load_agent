@@ -16,6 +16,7 @@ DatasetFormat = Literal[
     "mit_v1",
     "google_util_v1",
     "summit_nodes_v1",
+    "last_power_v1",
 ]
 PeerKind = Literal["power", "shape", "partial"]
 

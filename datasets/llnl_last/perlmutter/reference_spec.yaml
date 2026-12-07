@@ -1,0 +1,53 @@
+dataset_id: last_perlmutter_2023
+project_name: NERSC Perlmutter (HPE Cray EX)
+site_capacity_mw: 6.9
+number_of_nodes: null
+gpus_per_node: 4
+gpu_model: NVIDIA A100
+workload_type: mixed
+timestep_seconds: 60
+workload_tags:
+- hpc_facility
+- training
+- mixed
+peer_kind: power
+shape_only: false
+architecture:
+  facility: NERSC / LBNL
+  system: HPE Cray EX
+  gpu_nodes: 1792
+  cpu_only_nodes: 3072
+  gpus_per_gpu_node: 4
+  cpu_per_gpu_node: AMD EPYC 7763 (Milan)
+published_operation:
+  nameplate_tdp_mw: 6.9
+  provisioned_power_mw: 6.9
+  dataset_begin: '2023-01-01'
+  dataset_end: '2023-12-31'
+  sampling_seconds: 60
+  typical_load_fraction_of_tdp: 0.5
+  telemetry_includes:
+  - gpu_cabinets
+  - cpu_cabinets
+  - cooling_units_CDUs
+  telemetry_excludes:
+  - storage_racks
+  - service_racks
+train_derived:
+  mean_total_mw: 2.582755574958678
+  max_total_mw: 5.951706
+  mean_it_mw: null
+  max_it_mw: null
+  mean_auxiliary_mw: null
+  mean_pue_observed: null
+  load_factor: 0.4339521432944904
+  n_samples_train: 242000
+provenance:
+  telemetry_source: LLNL LAST Power-Provisioning Dataset (ICS'25)
+  paper_title: A Global Perspective on Supercomputer Power Provisioning
+  paper_doi: 10.1145/3721145.3734532
+  github: https://github.com/LLNL/LAST/tree/main/Power-Provisioning-Dataset
+  notes:
+  - Nameplate/provisioned power 6.9 MW from LAST paper Table 1.
+  - 2023 calendar-year campaign; revenue-grade meters every 60 s.
+  - "Held-out evaluation only \u2014 not an always-on measured-library peer."

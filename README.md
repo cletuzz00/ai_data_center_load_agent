@@ -171,6 +171,17 @@ jupyter notebook notebooks/explore_run.ipynb
 
 Set `RUN_ID` in the first code cell to any folder under `runs/`, then run all cells. Helpers live in `notebooks/run_explorer.py`.
 
+### Held-out LAST eval
+
+Four LLNL LAST facility traces (Perlmutter / Cori / Lumi / Hawk) live under [`datasets/llnl_last/`](datasets/llnl_last/) with per-system manifests — **not** in the soft measured library. Run commands and provenance: [`datasets/llnl_last/SOURCE.md`](datasets/llnl_last/SOURCE.md). Score finished runs:
+
+```bash
+pip install -e ".[viz]"
+jupyter notebook notebooks/evaluate_last.ipynb
+```
+
+The notebook skips any system whose CSV/meta is incomplete and scores `runs/eval-*/final/` against holdout.
+
 Useful flags:
 
 - `--target-mw FLOAT` — set `ObjectiveSpec.target_total_power_mw`

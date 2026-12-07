@@ -95,6 +95,8 @@ def load_measured_profile(
         return _load_google_util(path)
     if fmt == "summit_nodes_v1":
         return _load_summit_nodes(path)
+    if fmt == "last_power_v1":
+        return _load_last_power(path)
     raise ValueError(f"unsupported measured dataset format: {fmt}")
 
 
@@ -111,6 +113,8 @@ def _infer_format(path: Path) -> str:
         return "google_util_v1"
     if "node_input_power_w" in columns and "hostname" in columns:
         return "summit_nodes_v1"
+    if columns >= {"timestamp_secs", "measured_kW"}:
+        return "last_power_v1"
     if "time_seconds" in columns and "total_power_mw" in columns:
         return "canonical_v1"
     raise ValueError(f"cannot infer measured dataset format for {path}")
@@ -256,6 +260,46 @@ def _load_google_util(path: Path) -> pd.DataFrame:
         }
     )
     return frame
+
+
+def _load_last_power(path: Path) -> pd.DataFrame:
+    """LLNL LAST Power-Provisioning facility traces: unix secs + measured_kW.
+
+    Total-only series (no IT/cooling split). Drops a leading all-zero power
+    prefix when present (Hawk publishes ~1500 leading zeros).
+    """
+    raw = pd.read_csv(path)
+    if "timestamp_secs" not in raw.columns or "measured_kW" not in raw.columns:
+        raise ValueError("LAST CSV requires timestamp_secs and measured_kW")
+    epoch = pd.to_numeric(raw["timestamp_secs"], errors="coerce")
+    kw = pd.to_numeric(raw["measured_kW"], errors="coerce")
+    mask = epoch.notna() & kw.notna() & np.isfinite(epoch) & np.isfinite(kw)
+    epoch = epoch.loc[mask].to_numpy(dtype=float)
+    kw = kw.loc[mask].to_numpy(dtype=float)
+    if epoch.size == 0:
+        raise ValueError("LAST CSV has no finite timestamp_secs/measured_kW rows")
+
+    # Drop leading zero-power prefix (documented for Hawk).
+    first_nonzero = int(np.argmax(kw != 0.0)) if np.any(kw != 0.0) else 0
+    if first_nonzero > 0:
+        epoch = epoch[first_nonzero:]
+        kw = kw[first_nonzero:]
+
+    order = np.argsort(epoch, kind="mergesort")
+    epoch = epoch[order]
+    kw = kw[order]
+    timestamps = pd.to_datetime(epoch, unit="s", utc=True).tz_convert(None)
+    frame = pd.DataFrame(
+        {
+            "timestamp": timestamps,
+            "total_power_mw": kw / 1000.0,
+        }
+    )
+    origin = frame["timestamp"].iloc[0]
+    frame["time_seconds"] = (
+        (frame["timestamp"] - origin).dt.total_seconds().astype(float)
+    )
+    return frame.reset_index(drop=True)
 
 
 def _load_summit_nodes(path: Path) -> pd.DataFrame:
