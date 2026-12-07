@@ -53,7 +53,7 @@ class DailyCycle(_StrictModel):
 
 
 class WorkloadModel(_StrictModel):
-    """Optional structured scheduling description extracted from the user prompt.
+    """Optional scheduling description for persisted specs and programmatic callers.
 
     When absent, generators fall back to the coarse workload_type enum.
     """

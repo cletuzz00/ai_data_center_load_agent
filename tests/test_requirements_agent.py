@@ -148,10 +148,11 @@ def test_canned_extraction_is_used_when_provided(tmp_path: Path) -> None:
 
 
 def test_communicator_questions_block_ready(tmp_path: Path) -> None:
+    electrical_question = "Does the power limit during batch jobs apply to IT or to the facility?"
     review = CommunicatorReview(
         decision="needs_clarification",
-        questions=["Is 'training' continuous or with batch idle periods?"],
-        reasons=["ambiguous: training schedule"],
+        questions=["Is 'training' continuous or with batch idle periods?", electrical_question],
+        reasons=["ambiguous: training schedule", "ambiguous: electrical boundary"],
     )
     agent = RequirementsAgent(
         llm=MockRequirementsLLM(),
@@ -163,7 +164,7 @@ def test_communicator_questions_block_ready(tmp_path: Path) -> None:
     assert result.status == "needs_clarification"
     assert result.state.ready_for_programming is False
     assert result.spec is None
-    assert "training" in result.questions[0].lower()
+    assert result.questions == [electrical_question]
     history = read_history(tmp_path, "comm-block")
     assert any(event["event"] == "COMMUNICATOR_REVIEW" for event in history)
     assert not any(event["event"] == "REQUIREMENTS_READY" for event in history)
@@ -202,3 +203,84 @@ def test_communicator_skipped_when_checklist_fails(tmp_path: Path) -> None:
     assert not any(event["event"] == "COMMUNICATOR_REVIEW" for event in history)
     # Canned review unused — still available on next ready pass.
     assert agent.communicator.review("x").questions == ["Should never be asked"]
+
+
+def test_scheduling_does_not_block_multi_turn_intake(tmp_path: Path) -> None:
+    agent = _agent(tmp_path)
+    first = agent.process(FULL_BASELINE)
+    out_of_scope = RequirementsExtraction(
+        extracted_fields={"workload_model": {"job_classes": []}, "job_classes": ["training"],
+                          "workload_type": "mixed", "max_ramp_mw_per_min": None},
+        ambiguities=["What job classes should be used?"],
+        clarification_questions=["What are typical job durations?", "What daily cycle is needed?"],
+        proposed_assumptions=["Use Poisson arrivals."],
+    )
+    agent = RequirementsAgent(
+        llm=MockRequirementsLLM([out_of_scope]), run_id=first.state.run_id, runs_dir=str(tmp_path),
+        communicator=MockCommunicatorLLM([CommunicatorReview(
+            decision="needs_clarification", questions=["What are the per-job GPU shares?"]
+        )]),
+    )
+    second = agent.process("Actually, use a mixed workload.")
+    assert second.status == "ready_for_programming"
+    assert second.questions == second.state.ambiguities == second.state.assumptions == []
+    assert second.spec.workload_type == "mixed"
+    assert second.spec.workload_model is None
+    assert second.state.warnings == []
+
+
+def test_null_fields_do_not_update_values_or_provenance(tmp_path: Path) -> None:
+    agent = _agent(tmp_path)
+    first = agent.process(FULL_BASELINE)
+    updates = {name: None for name in first.state.spec.model_fields_set}
+    agent = RequirementsAgent(
+        llm=MockRequirementsLLM([RequirementsExtraction(extracted_fields=updates)]),
+        run_id=first.state.run_id, runs_dir=str(tmp_path),
+    )
+    second = agent.process("Leave those unchanged.")
+    assert second.status == "ready_for_programming"
+    assert second.spec == first.spec
+    assert second.state.field_sources == first.state.field_sources
+    assert not second.state.invalid_fields
+
+
+def test_null_required_field_still_asks_for_missing_value(tmp_path: Path) -> None:
+    agent = RequirementsAgent(
+        llm=MockRequirementsLLM([RequirementsExtraction(extracted_fields={"site_capacity_mw": None})]),
+        runs_dir=str(tmp_path),
+    )
+    result = agent.process("I'm not sure what the capacity is.")
+    assert result.status == "needs_clarification"
+    assert "site_capacity_mw" in result.state.missing_fields
+    assert not result.state.invalid_fields
+    assert "site_capacity_mw" not in result.state.field_sources
+    assert any("capacity" in q for q in result.questions)
+
+
+def test_missing_unit_is_not_buried_under_baseline_questions(tmp_path: Path) -> None:
+    unit_question = "What unit did you mean for the site capacity of 4000?"
+    agent = RequirementsAgent(
+        llm=MockRequirementsLLM([RequirementsExtraction(clarification_questions=[unit_question])]),
+        runs_dir=str(tmp_path),
+    )
+    result = agent.process("Capacity is 4000.")
+    assert result.status == "needs_clarification"
+    assert result.questions[0] == unit_question
+    assert result.state.spec.site_capacity_mw is None
+
+
+def test_optional_electrical_ambiguity_can_block_ready_spec(tmp_path: Path) -> None:
+    agent = _agent(tmp_path)
+    first = agent.process(FULL_BASELINE)
+    units = "What unit applies to the CPU power value of 0.4?"
+    agent = RequirementsAgent(
+        llm=MockRequirementsLLM([RequirementsExtraction(
+            clarification_questions=["How long is each job?", "What PUE should be used?", units,
+                                     "Does the provided PUE include cooling?"]
+        )]),
+        run_id=first.state.run_id, runs_dir=str(tmp_path),
+    )
+    result = agent.process("CPU power is 0.4.")
+    assert result.status == "needs_clarification"
+    assert result.questions == [units, "Does the provided PUE include cooling?"]
+    assert result.state.spec == first.spec

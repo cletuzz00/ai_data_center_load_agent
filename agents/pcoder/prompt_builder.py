@@ -147,8 +147,8 @@ def build_pcoder_prompt(
             3,
             "### VARIANT MODE\n"
             "A valid candidate already exists. Produce a DIFFERENT valid workload "
-            "realisation (different seed, schedule shape, or job timing) while "
-            "preserving all electrical equations and the public interface. "
+            "realisation (change the utilization dynamics) while preserving the "
+            "specified seed, trusted profile builder, and public interface. "
             "The load profile must not be identical to a prior valid profile.",
         )
     elif force_mutation:
@@ -156,7 +156,7 @@ def build_pcoder_prompt(
             3,
             "### FORCE MUTATION\n"
             "Previous candidate was a duplicate. You MUST change the generative "
-            "workload process (seed, schedule shape, or utilization dynamics) so "
-            "the output hash differs while preserving electrical equations.",
+            "workload process (e.g. utilization dynamics) so the output hash "
+            "differs while preserving the specified seed and trusted profile builder.",
         )
     return "\n\n".join(sections)

@@ -24,7 +24,6 @@ from pipeline.models import PipelineResult, PipelineStatus
 from agents.programmer.agent import ProgrammerAgent
 from agents.programmer.provider import ProgrammerLLM
 from agents.requirements.communicator import CommunicatorLLM
-from agents.requirements.facility_defaults import apply_facility_spec_defaults
 from agents.requirements.llm import RequirementsLLM
 from agents.requirements.requirements_agent import RequirementsAgent
 from agents.requirements.schema import RequirementsAgentResult
@@ -124,9 +123,7 @@ class Pipeline:
                 requirements_result=requirements_result,
             )
 
-        spec = apply_facility_spec_defaults(requirements_result.spec)
-        if spec is not requirements_result.spec:
-            requirements_result = requirements_result.model_copy(update={"spec": spec})
+        spec = requirements_result.spec
 
         feasibility = self.feasibility.check(spec)
         if not feasibility.feasible:

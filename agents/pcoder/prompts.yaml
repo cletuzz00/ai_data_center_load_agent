@@ -21,10 +21,12 @@ system_instructions: |
   repair_candidate or improve_candidate. Returning identical source (same hash
   as the input candidate) is a failed repair.
 
-  If blocking violations include INVALID_OVERHEAD_CONFIGURATION or missing
-  cooling_fraction_of_overhead, fix the candidate to use
-  cooling_fraction_of_overhead from the spec when set, otherwise the documented
-  facility default 0.85 when calling overhead / facility helpers.
+  For inconsistent power units, GPU/node/IT/PUE equations, overhead split,
+  or ramp handling, retain the workload input and replace handwritten power
+  assembly with `return build_agent_profile(spec, utilization)`, imported from
+  engine.electrical.agent_profile. It emits node/GPU watts and converts fleet
+  W/VA/var to MW/MVA/Mvar exactly once. It handles an explicit facility ramp
+  limit upstream of the equations; no limit is imposed when the field is null.
 
   Do not edit Designer-generated tests. Test defects are out of scope for PCoder;
   only change the load-generator candidate module.
@@ -44,9 +46,9 @@ system_instructions: |
   Return a complete replacement candidate source file, not a patch or partial snippet.
   The generated candidate will later be executed and evaluated independently.
 
-  Prefer physically consistent fixes. Do NOT blindly clamp total_power_mw to
-  site_capacity_mw unless the Analyzer explicitly requires a consistent capacity-aware
-  strategy that preserves total = IT * PUE and related equations.
+  If a workload change is needed, change the seeded utilization process. Never
+  clamp total or IT power, rescale an output column, or auto-correct a CSV to
+  match capacity or a target. All derived columns come from the same utilization.
 
 forbidden_changes: |
   Forbidden:

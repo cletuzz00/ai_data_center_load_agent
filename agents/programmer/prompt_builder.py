@@ -71,6 +71,9 @@ def _previous_failure_section(failure: dict[str, Any]) -> str:
         "### PREVIOUS ATTEMPT FAILED WHEN EXECUTED",
         "Your previous program was run with the CodeExecutor command and failed.",
         "Write a corrected program. Do not return the same code again.",
+        "For a power, unit, or scale mismatch, keep the workload generator and "
+        "return build_agent_profile(spec, utilization) unchanged. Do not rescale "
+        "the failed output, clamp IT/total power, or change the specification.",
         f"status: {failure.get('status', 'unknown')}",
     ]
     if reasons:

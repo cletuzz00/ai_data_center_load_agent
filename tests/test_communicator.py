@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from agents.requirements.communicator import MockCommunicatorLLM, parse_communicator_payload
+from agents.requirements.communicator import MockCommunicatorLLM, in_scope_text, parse_communicator_payload
 from agents.requirements.schema import CommunicatorReview
 
 
@@ -73,3 +73,19 @@ def test_mock_canned_reviews() -> None:
 def test_parse_invalid_raises() -> None:
     with pytest.raises(Exception):
         parse_communicator_payload("not json and not NO_QUESTIONS")
+
+
+def test_scheduling_only_filter_preserves_electrical_and_simulation_questions() -> None:
+    keep = [
+        "Does the power cap during batch jobs apply to IT or facility draw?",
+        "Which simulation duration should encompass these jobs?",
+        "For batch inference, how many nodes should be modeled?",
+        "Does 'idle' describe the GPUs or the whole facility?",
+    ]
+    discard = [
+        "You specified a 4 MW site. What job arrival rate should be used?",
+        "For the 4 MW site, what GPU utilization schedule should be assumed?",
+        "What is the peak hour of the daily cycle?",
+        "What is the ratio of training to inference?",
+    ]
+    assert in_scope_text(discard + keep) == keep

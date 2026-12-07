@@ -40,6 +40,10 @@ def test_prompt_contains_required_sections() -> None:
     ):
         assert section in prompt
     assert "do NOT decide readiness" in prompt.lower() or "do not decide readiness" in prompt.lower()
+    assert "original numeric quantity and explicit SI unit" in prompt
+    assert "Do not convert quantities" in prompt
+    assert "bare quantity in ambiguous free text" in prompt
+    assert "workload_model" not in prompt
 
 
 def test_parse_extraction_drops_ready_flag() -> None:

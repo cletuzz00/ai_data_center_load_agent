@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+
+import numpy as np
+import pandas as pd
 
 from agents.analyzer.providers.mock import MockAnalyzerLLM
 from agents.designer.providers.mock import MockDesignerLLM
@@ -114,6 +118,43 @@ def test_happy_path_writes_final_package(tmp_path: Path) -> None:
     assert (final_dir / "manifest.json").exists()
     if result.status == "success":
         assert (final_dir / "load_profile.csv").exists()
+
+
+def test_blind_cori_regression_packages_varying_unit_correct_profile(tmp_path: Path) -> None:
+    """Same physical scenario and feasible target, no schedules or measured feedback."""
+    from notebooks.eval_explorer import LAST_TARGETS
+
+    brief = next(t.message for t in LAST_TARGETS if t.name == "cori")
+    # Express the same physical brief in mixed units; no dataset is loaded.
+    brief = brief.replace("5.7 MW", "5700 kW").replace("215 W", "0.215 kW")
+    runner = _runner(
+        tmp_path, run_id="cori-blind-regression",
+        requirements_llm=MockRequirementsLLM(),
+        enable_measured_library=False,
+    )
+    runner.retry_config = runner.retry_config.model_copy(update={"max_pipeline_restarts": 1})
+    result = runner.run(
+        [brief],
+        objective=ObjectiveSpec(target_total_power_mw=4.0),
+        max_iterations=1,
+    )
+    assert result.status == "success", result.error_reason
+    assert result.finalization_result is not None
+    directory = Path(result.finalization_result.final_directory)
+    spec = json.loads((directory / "specification.json").read_text())
+    assert spec["max_ramp_mw_per_min"] is None and spec["workload_model"] is None
+    assert spec["site_capacity_mw"] == 5.7 and spec["gpu_max_w"] == 215
+    assert not (directory / "measured_library.json").exists()
+    profile = pd.read_csv(directory / "load_profile.csv")
+    assert list(profile) == [
+        "time_seconds", "total_power_mw", "it_power_mw", "cooling_power_mw", "auxiliary_power_mw"
+    ]
+    assert len(profile) == 2880 and profile["total_power_mw"].nunique() > 1
+    detailed = pd.read_csv(directory / "load_profile_detailed.csv")
+    np.testing.assert_allclose(profile["it_power_mw"], 9688 * detailed["node_power_w"] / 1e6)
+    np.testing.assert_allclose(profile["total_power_mw"], 1.2 * profile["it_power_mw"])
+    report = json.loads((directory / "validation_report.json").read_text())
+    assert report["passed"] and report["metrics"]["p95_abs_ramp_mw_per_min"] > 0
 
 
 def test_measured_mode_enables_validator_not_prior(tmp_path: Path) -> None:

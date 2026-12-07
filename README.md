@@ -112,6 +112,17 @@ Default `cooling_fraction_of_overhead = 0.85` lives in [`config/facility_default
 
 Detailed GPU/node/PF columns may appear in `load_profile_detailed.csv` for research.
 
+Give power quantities with their units (`W`, `kW`, `MW`, or `GW`), even for a
+small installation. For example, `500 kW` site capacity means `0.5 MW` in the
+specification; `0.7 kW` per GPU means `700 W`. The CSV column units never change
+with site size. The CLI's numeric `--target-mw` is always in MW.
+
+Specify the workload type (e.g. `mixed`); no job schedule is required.
+`max_ramp_mw_per_min` is only a limit when explicitly requested. For example,
+`2 kW/s` limits the change in total facility load to `0.12 MW/min`. With or
+without a limit, validation reports observed ramp statistics. It does not infer
+a ramp limit from site capacity or a held-out evaluation trace.
+
 ## Agent vs deterministic responsibilities
 
 | Component | Kind | Authority |
@@ -181,6 +192,27 @@ jupyter notebook notebooks/evaluate_last.ipynb
 ```
 
 The notebook skips any system whose CSV/meta is incomplete and scores `runs/eval-*/final/` against holdout.
+
+To compare a fresh Cori run against the earlier **4 MW peak target**, generate
+blind. Do not pass the notebook's `--measured-dataset`/`--measured-manifest`
+calibration flags: those expose the reference during optimization. From the
+repo root, use a previously unused run ID:
+
+```bash
+run_id="eval-cori-v3-$(date +%Y%m%d-%H%M%S)"
+message="$(python -c 'from notebooks.eval_explorer import LAST_TARGETS; print(next(t.message for t in LAST_TARGETS if t.name == "cori"))')"
+python -m pipeline --run-id "$run_id" --message "$message" --target-mw 4 --no-measured-library
+```
+
+After selection produces a `final/load_profile.csv`, evaluate that specific run:
+
+```bash
+python -m engine.measured score --against holdout \
+  --profile "runs/$run_id/final/load_profile.csv" \
+  --dataset datasets/llnl_last/Cori_power_30_sec.csv \
+  --manifest datasets/llnl_last/cori/manifest.yaml \
+  --output "runs/$run_id/holdout_score.json"
+```
 
 Useful flags:
 

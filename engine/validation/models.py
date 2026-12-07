@@ -85,6 +85,7 @@ class ElectricalMetrics(_StrictModel):
 
     peak_ramp_mw_per_min: float | None = None
     average_absolute_ramp_mw_per_min: float | None = None
+    p95_abs_ramp_mw_per_min: float | None = None
 
     total_energy_mwh: float | None = None
     it_energy_mwh: float | None = None

@@ -10,6 +10,7 @@ from agents.requirements.policy import (
     REQUIRED_FOR_BASELINE,
 )
 from agents.requirements.schema import DataCenterSpec, ReadinessResult, RequirementsState
+from agents.requirements.units import QUANTITY_FIELDS, RAMP_FIELD
 
 
 def evaluate_readiness(
@@ -65,6 +66,7 @@ def evaluate_readiness(
         invalid_fields=invalid,
         conflicting_fields=conflicts,
         ambiguities=ambiguities if ambiguities is not None else state.ambiguities,
+        unreadable_fields=extra_invalid,
     )
     return ReadinessResult(
         ready=ready,
@@ -83,6 +85,7 @@ def build_clarification_questions(
     invalid_fields: list[str],
     conflicting_fields: list[str],
     ambiguities: list[str] | None = None,
+    unreadable_fields: list[str] | None = None,
 ) -> list[str]:
     """Build a short prioritized question list that recovers blocking defects."""
     questions: list[str] = []
@@ -113,11 +116,19 @@ def build_clarification_questions(
         if field in covered:
             continue
         value = getattr(spec, field, None)
-        questions.append(
-            f"{context}{FIELD_LABELS.get(field, field)} is invalid"
-            + (f" ({value})" if value is not None else "")
-            + ". What valid value should be used?"
-        )
+        label = FIELD_LABELS.get(field, field)
+        if field in (unreadable_fields or []):
+            units = ""
+            if field in QUANTITY_FIELDS:
+                units = " Include the power unit (W, kW, MW or GW)"
+                units += " and time basis (per second, minute or hour)." if field == RAMP_FIELD else "."
+            questions.append(f"Could not use the update for {label}. What value should be used?{units}")
+        else:
+            questions.append(
+                f"{context}{label} is invalid"
+                + (f" ({value})" if value is not None else "")
+                + ". What valid value should be used?"
+            )
         covered.add(field)
         if len(questions) >= MAX_CLARIFICATION_QUESTIONS:
             return questions

@@ -23,9 +23,9 @@ for t in LAST_TARGETS:
     print(pipeline_command(t)); print()"
 ```
 
-## Pipeline commands (held-out hard validation)
+## Pipeline commands (measured calibration, not blind generation)
 
-Requires Ollama + models from `config/models.yaml`. `--no-measured-library` keeps soft peers from contaminating the held-out test.
+For the **blind 4 MW Cori regression**, use the [generate-then-score commands in the README](../../README.md#held-out-last-eval). The commands below are historical calibration examples: they supply a reference to the pipeline during the run. `--no-measured-library` disables other measured peers, not an explicitly supplied reference. The historical 3.388 MW target is below the modeled Cori idle power and will fail feasibility with the current brief.
 
 Prefer writing the message to a file to avoid shell quote breakage:
 

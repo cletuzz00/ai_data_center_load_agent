@@ -1,4 +1,4 @@
-"""Deterministic CodeExecutor. Subprocess only. No LLM. No electrical validation."""
+"""Deterministic subprocess execution and baseline smoke checks. No LLM."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from engine.executor.models import (
 )
 from engine.executor.reports import parse_test_failures, resolve_test_counts
 from engine.executor.runner import CommandResult, run_command
+from engine.executor.smoke import check_smoke_profile
 from engine.executor.workspace import (
     collect_output_artifacts,
     execution_paths,
@@ -30,7 +31,6 @@ from engine.executor.workspace import (
     write_log,
     write_manifest,
 )
-from agents.programmer.contracts import REQUIRED_COLUMNS
 from agents.programmer.fingerprint import spec_hash
 from agents.programmer.models import ProgrammerResult
 from agents.requirements.schema import DataCenterSpec
@@ -279,9 +279,8 @@ class CodeExecutor:
     ) -> SmokeRunResult:
         """Run the baseline program alone, before any tests exist.
 
-        Catches a baseline that crashes or writes no usable CSV early, so the
-        traceback can go back to the Programmer instead of into the optimization
-        loop. Does not run tests and does not decide electrical validity.
+        Return crashes, CSV contract errors, or broken node/IT/PUE identities
+        to the Programmer before optimization. Full validation remains separate.
         """
         started = time.monotonic()
         smoke_dir = self._next_smoke_dir()
@@ -376,16 +375,11 @@ class CodeExecutor:
                 reasons=["outputs/load_profile.csv is missing or empty"],
                 program=program,
             )
-        header = output_path.read_text(encoding="utf-8").splitlines()[:1]
-        columns = [c.strip() for c in header[0].split(",")] if header else []
-        missing = [c for c in REQUIRED_COLUMNS if c not in columns]
-        if missing:
+        reasons, missing = check_smoke_profile(output_path, spec)
+        if reasons:
             return finish(
                 "program_failed",
-                reasons=[
-                    "load_profile.csv is missing required columns: "
-                    + ", ".join(missing)
-                ],
+                reasons=reasons,
                 program=program,
                 missing=missing,
             )

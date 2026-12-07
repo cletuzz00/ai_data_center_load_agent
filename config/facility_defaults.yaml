@@ -5,11 +5,6 @@
 cooling_fraction_of_overhead: 0.85
 # auxiliary_fraction_of_overhead = 1 - cooling_fraction_of_overhead
 
-# When the user omits max_ramp_mw_per_min, propose:
-#   max_ramp_mw_per_min = fraction * site_capacity_mw
-# Scale-free across facility sizes (not a site-specific MW/min).
-max_ramp_fraction_of_site_capacity_per_min: 0.02
-
-# AR(1) utilization correlation time for default workload schedules.
+# Correlation time used only by generators that opt into the AR(1) helper.
 # rho = exp(-timestep_seconds / utilization_correlation_seconds)
 utilization_correlation_seconds: 1800

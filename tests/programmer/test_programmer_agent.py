@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from agents.programmer.agent import ProgrammerAgent
+from agents.programmer.contracts import PROMPT_VERSION
 from agents.programmer.fingerprint import spec_hash
 from agents.programmer.models import ProgrammerGeneration, ProgrammerNotReadyError
 from agents.programmer.providers.mock import MockProgrammerLLM
@@ -103,7 +104,7 @@ def test_d_structured_output(tmp_path: Path) -> None:
     assert result.dependencies
     assert result.entrypoint == "generate_load_profile"
     assert "spec_hash" in result.generation_metadata
-    assert result.generation_metadata["prompt_version"] == "programmer_v5"
+    assert result.generation_metadata["prompt_version"] == PROMPT_VERSION
     assert result.assumptions_used
 
 
