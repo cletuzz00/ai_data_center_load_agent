@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PROMPT_VERSION = "programmer_v4"
+PROMPT_VERSION = "programmer_v5"
 
 REQUIRED_ENTRYPOINT = "generate_load_profile"
 
@@ -45,6 +45,7 @@ TRUSTED_APIS = (
     "engine.electrical.facility.overhead_breakdown_w",
     "engine.electrical.facility.apparent_power_va",
     "engine.electrical.facility.reactive_power_var",
+    "engine.electrical.workload.generate_ar1_utilization",
 )
 
 API_DESCRIPTION = """
@@ -60,6 +61,10 @@ Trusted electrical APIs (import these; do not reimplement their equations):
 - engine.electrical.facility.facility_power_w(p_it_w, pue)  # alias of total_power_w
 - engine.electrical.facility.apparent_power_va(p_facility_w, power_factor)
 - engine.electrical.facility.reactive_power_var(p_facility_w, s_facility_va)
+- engine.electrical.workload.generate_ar1_utilization(
+    n_steps, low=..., high=..., timestep_seconds=..., rng=...,
+    correlation_seconds=optional
+  ) -> utilization array in [low, high]
 
 Do not call engine.electrical.load_generator.generate_load_profile as the public
 entrypoint. That function takes DatacenterConfig and different column names.
@@ -141,8 +146,16 @@ Use argparse. Do NOT use sys.argv[1] for the path (that would be the string
 Workload: numpy.random.default_rng(random_seed); utilization in [0, 1];
 deterministic. If spec.workload_model is set, realize its job classes, idle
 floor, and daily cycle as a utilization schedule whose statistics match the
-model (mean util, duty cycle). Otherwise: training = high/moderate variation;
-inference = lower/burstier; mixed = blend; synthetic = generic bounded profile.
+model (mean util, duty cycle).
+
+Otherwise (no workload_model): do NOT draw utilization independently each
+timestep. For training / mixed / inference, build a temporally persistent
+schedule with engine.electrical.workload.generate_ar1_utilization using
+workload bands (training high, inference lower, mixed mid) and
+timestep_seconds from the spec. Optional correlation_seconds may come from
+config/facility_defaults.yaml (utilization_correlation_seconds). Synthetic
+may use a shorter correlation time or held blocks, but still avoid pure
+i.i.d. white-noise utilization on fine timesteps.
 
 If cpu_power_w, memory_power_w, other_node_power_w, or random_seed is null,
 you may use 0.0 / 0 only if listed in assumptions_used.

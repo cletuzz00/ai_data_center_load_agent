@@ -22,6 +22,7 @@ from engine.electrical.facility import (
 )
 from engine.electrical.gpu import gpu_power_w
 from engine.electrical.node import node_input_power_w, node_internal_power_w
+from engine.electrical.workload import generate_ar1_utilization
 from agents.requirements.schema import DataCenterSpec
 
 WATTS_PER_MW = 1_000_000.0
@@ -49,14 +50,16 @@ def generate_load_profile(spec: DataCenterSpec) -> pd.DataFrame:
     n_steps = int(round(duration_s / timestep_s))
     rng = np.random.default_rng(seed)
     low, high = WORKLOAD_BANDS[str(spec.workload_type)]
-    if spec.workload_type == "inference" and n_steps:
-        hold = max(1, n_steps // 24)
-        idx = np.arange(n_steps) // hold
-        levels = rng.uniform(low, high, size=int(idx[-1]) + 1)
-        utilization = levels[idx]
-    else:
-        utilization = rng.uniform(low, high, size=n_steps)
-    utilization = np.clip(utilization, 0.0, 1.0)
+    # Synthetic: shorter correlation (less persistent). Others: facility default tau.
+    corr = 300.0 if spec.workload_type == "synthetic" else None
+    utilization = generate_ar1_utilization(
+        n_steps,
+        low=low,
+        high=high,
+        timestep_seconds=timestep_s,
+        rng=rng,
+        correlation_seconds=corr,
+    )
     p_gpu = gpu_power_w(utilization, spec.gpu_idle_w, spec.gpu_max_w)
     p_internal = node_internal_power_w(
         p_gpu, spec.gpus_per_node, p_cpu_w, p_memory_w, p_misc_w

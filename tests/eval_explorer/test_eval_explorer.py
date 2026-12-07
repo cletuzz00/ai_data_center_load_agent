@@ -36,7 +36,7 @@ def test_pipeline_command_contains_measured_flags() -> None:
     assert "--no-measured-library" in cmd
     assert "--run-id eval-perlmutter" in cmd
     assert "Generate a 24-hour electrical load profile" in LAST_TARGETS[0].message
-    assert "Scheduling:" in LAST_TARGETS[0].message
+    assert "Scheduling:" not in LAST_TARGETS[0].message
     assert "1,792 GPU nodes" in LAST_TARGETS[0].message
 
 

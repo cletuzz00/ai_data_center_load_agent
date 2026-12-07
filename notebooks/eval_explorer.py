@@ -24,12 +24,7 @@ _MSG_PERLMUTTER = (
     "HPC AI/training facility. Fleet: 1,792 GPU nodes, 4 GPUs per node (NVIDIA A100). "
     "Each GPU draws 100 W idle and 400 W at max. CPU 280 W, memory 150 W, other node "
     "power 80 W per node. PSU efficiency 0.94, PUE 1.1, power factor 0.95, cooling "
-    "fraction of overhead 0.85. Workload type: mixed. Timestep 60 seconds. Random seed 42. "
-    "Workload type: mixed. "
-    "Scheduling: about 55% of GPUs run long training/HPC jobs at ~0.85 utilization, "
-    "mean duration about 4 hours, arriving steadily. About 25% run shorter batch jobs "
-    "at ~0.7 utilization, mean duration about 45 minutes, poisson arrivals. "
-    "Idle floor utilization 0.15."
+    "fraction of overhead 0.85. Workload type: mixed. Timestep 60 seconds. Random seed 42."
 )
 _MSG_CORI = (
     "Generate a 24-hour electrical load profile for a 5.7 MW NERSC Cori-class HPC "
@@ -37,12 +32,7 @@ _MSG_CORI = (
     "KNL node as one accelerator socket). Each accelerator draws 80 W idle and 215 W "
     "at max. CPU 120 W, memory 60 W, other node power 40 W per node. PSU efficiency "
     "0.92, PUE 1.2, power factor 0.95, cooling fraction of overhead 0.85. Workload "
-    "type: mixed. Timestep 30 seconds. Random seed 42. "
-    "Workload type: mixed. "
-    "Scheduling: about 70% of accelerators run long HPC jobs at ~0.8 utilization, "
-    "mean duration about 3 hours, arriving steadily. About 15% run shorter batch jobs "
-    "at ~0.6 utilization, mean duration about 30 minutes, poisson arrivals. "
-    "Idle floor utilization 0.2."
+    "type: mixed. Timestep 30 seconds. Random seed 42."
 )
 _MSG_LUMI = (
     "Generate a 24-hour electrical load profile for a 7.973 MW CSC LUMI-G-class "
@@ -50,12 +40,7 @@ _MSG_LUMI = (
     "Each GPU draws 150 W idle and 560 W at max. CPU 280 W, memory 200 W, other node "
     "power 100 W per node. PSU efficiency 0.94, PUE 1.1, power factor 0.95, cooling "
     "fraction of overhead 0.85. Workload type: mixed. Timestep 600 seconds. Random "
-    "seed 42. "
-    "Workload type: mixed. "
-    "Scheduling: about 65% of GPUs run long training jobs at ~0.9 utilization, mean "
-    "duration about 6 hours, arriving steadily. About 20% run medium HPC jobs at "
-    "~0.75 utilization, mean duration about 90 minutes, poisson arrivals. "
-    "Idle floor utilization 0.12."
+    "seed 42."
 )
 _MSG_HAWK = (
     "Generate a 24-hour electrical load profile for a 3.45 MW HLRS Hawk-class HPC "
@@ -64,12 +49,7 @@ _MSG_HAWK = (
     "per node for the AI/expansion partition model. Each accelerator draws 100 W idle "
     "and 400 W at max. CPU 250 W, memory 100 W, other node power 50 W per node. PSU "
     "efficiency 0.93, PUE 1.25, power factor 0.95, cooling fraction of overhead 0.85. "
-    "Workload type: mixed. Timestep 900 seconds. Random seed 42. "
-    "Workload type: mixed. "
-    "Scheduling: about 75% of accelerators run long HPC jobs at ~0.85 utilization, "
-    "mean duration about 4 hours, arriving steadily. About 10% run shorter jobs at "
-    "~0.65 utilization, mean duration about 40 minutes, poisson arrivals. "
-    "Idle floor utilization 0.18."
+    "Workload type: mixed. Timestep 900 seconds. Random seed 42."
 )
 
 

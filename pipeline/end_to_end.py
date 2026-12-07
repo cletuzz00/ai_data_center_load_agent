@@ -43,6 +43,7 @@ from pipeline.models import EndToEndResult, EndToEndStatus
 from agents.programmer.agent import ProgrammerAgent
 from agents.programmer.provider import ProgrammerLLM
 from agents.requirements.communicator import CommunicatorLLM
+from agents.requirements.facility_defaults import apply_facility_spec_defaults
 from agents.requirements.llm import RequirementsLLM
 from agents.requirements.requirements_agent import RequirementsAgent
 from agents.requirements.schema import RequirementsAgentResult
@@ -228,7 +229,9 @@ class EndToEndRunner:
                 requirements_result=requirements_result,
             )
 
-        spec = requirements_result.spec
+        spec = apply_facility_spec_defaults(requirements_result.spec)
+        if spec is not requirements_result.spec:
+            requirements_result = requirements_result.model_copy(update={"spec": spec})
         self._record_measured_mode()
         feasibility = self.feasibility.check(spec, objective)
         if not feasibility.feasible:

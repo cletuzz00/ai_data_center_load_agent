@@ -21,3 +21,4 @@ def test_required_entrypoint_and_columns() -> None:
     assert "cooling_power_mw" in REQUIRED_COLUMNS
     assert "reactive_power_mvar" in DETAILED_COLUMNS
     assert "engine.electrical.facility.overhead_breakdown_w" in TRUSTED_APIS
+    assert "engine.electrical.workload.generate_ar1_utilization" in TRUSTED_APIS
