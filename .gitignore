@@ -4,9 +4,12 @@ __pycache__/
 .venv/
 .DS_Store
 *.egg-info/
+.ipynb_checkpoints/
 runs/*
 !runs/.gitkeep
 outputs/*.csv
+outputs/measured/
+docs/local/
 reference_repos/
 
 # Measured library: track manifests, reference specs, and paper PDFs.
