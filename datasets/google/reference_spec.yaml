@@ -1,0 +1,43 @@
+dataset_id: google_cella_pdu10
+project_name: Google cluster PDU utilization (cell a, pdu10)
+site_capacity_mw: null
+number_of_nodes: null
+gpus_per_node: null
+pue: null
+workload_type: mixed
+timestep_seconds: 300
+workload_tags: [cloud_pdu_util, inference, mixed]
+peer_kind: shape
+shape_only: true
+architecture:
+  scope: single power domain (PDU) utilization, not facility MW
+  cell: a
+  pdu: pdu10
+  parent_release: Google Data Center Power Trace 2019 (10 cells / 57 PDUs)
+  design_note: cells a–h traditional radial; some PDUs are MVPP design
+published_operation:
+  calendar_start: "2019-05-01T00:00:00-07:00"
+  calendar_span: ~1 month
+  sample_interval_seconds: 300
+  power_representation: utilization_fraction_0_to_1
+  fields:
+    measured_power_util: total power util incl. floor cooling equipment
+    production_power_util: production-workload util estimate (CPU util × idle/busy power + floor cooling)
+  quality_flags:
+    - bad_measurement_data
+    - bad_production_power_data
+  loader_note: >
+    engine.measured.loader reconstructs a synthetic chronological axis from sorted
+    trace-relative microsecond timestamps with origin 2009-01-01 for split math only;
+    true calendar epoch is 2019-05-01 PT per documentation.
+provenance:
+  telemetry_source: Google Data Center Power Trace documentation (2024-02-15)
+  paper_reference: Sakalkar et al., ASPLOS 2020 (Data Center Power Oversubscription…)
+  companion_traces: Google Cluster Workload Traces 2019
+  license: CC-BY
+  paper_pdf: datasets/google/power_trace_documentation.pdf
+  notes:
+    - Utilization only; absolute MW comparisons must stay excluded (shape_only).
+    - Pipeline currently maps measured_power_util → total_power_mw proxy; production_power_util unused.
+    - Rows with bad_measurement_data=true are dropped at load time.
+    - Full release has one CSV per PDU plus machine_to_pdu_mapping; only cella_pdu10 is registered.

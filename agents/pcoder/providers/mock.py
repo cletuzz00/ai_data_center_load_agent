@@ -35,7 +35,7 @@ def generate_load_profile(spec: DataCenterSpec) -> pd.DataFrame:
             "auxiliary_power_mw": [0.003],
             "gpu_utilization": [0.5],
             "gpu_power_w": [100.0],
-            "server_power_w": [200.0],
+            "node_power_w": [200.0],
             "apparent_power_mva": [0.13],
             "reactive_power_mvar": [0.05],
         }

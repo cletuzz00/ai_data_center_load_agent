@@ -4,3 +4,7 @@
 
 cooling_fraction_of_overhead: 0.85
 # auxiliary_fraction_of_overhead = 1 - cooling_fraction_of_overhead
+
+# Correlation time used only by generators that opt into the AR(1) helper.
+# rho = exp(-timestep_seconds / utilization_correlation_seconds)
+utilization_correlation_seconds: 1800

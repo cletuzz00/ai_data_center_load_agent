@@ -1,0 +1,31 @@
+dataset_id: m100_2022
+project_name: CINECA Marconi100 (M100) — ExaMon / ExaData
+site_capacity_mw: 1.6
+number_of_nodes: 980
+gpus_per_node: null
+gpu_model: null
+pue: 1.4
+workload_type: mixed
+timestep_seconds: 900
+workload_tags: [hpc_facility, training, mixed]
+peer_kind: power
+shape_only: false
+architecture:
+  facility: CINECA Tier-0 Marconi100 (Bologna, Italy)
+  node_count_approx: "980+"
+  monitoring: ExaMon holistic facility + node sensors
+published_operation:
+  campaign_duration: ~2.5 years
+  full_corpus_size_tb_uncompressed: 49.9
+  extract_used_here: validation_table_15.csv (facility ICT + cooling aggregates @ 15 min)
+  site_capacity_mw_assumption: 1.6
+  reference_pue_assumption: 1.4
+provenance:
+  telemetry_source: Scientific Data 2023 — M100 ExaData (Marconi100)
+  paper_doi: 10.1038/s41597-023-02174-3
+  paper_pdf: datasets/m100/s41597-023-02174-3.pdf
+  notes:
+    - Holistic ExaMon campaign covers 980+ nodes (IPMI, GPUs, SLURM jobs, CRAC/chiller, weather, alerts).
+    - Pipeline peer uses only validation_table_15.csv: Tot_ict → IT; chillers/CDZ/pumps → cooling; total = IT + cooling (kW→MW).
+    - Capacity class ~1–1.6 MW and PUE ~1.4 are facility-class assumptions for peer matching; confirm against CINECA system pages if tightening absolute-MW gates.
+    - Not the full 49.9 TB Parquet corpus — aggregate validation extract only.

@@ -4,6 +4,15 @@
 #   ollama pull qwen2.5:14b
 #   ollama pull qwen2.5-coder:32b
 #   export OLLAMA_MAX_LOADED_MODELS=2
+#
+# Sampling (optional per role; default temperature 0, no seed):
+#   temperature  0 gives the same output for the same prompt. The code-writing
+#                roles (programmer, designer, pcoder) are set above 0 so that a
+#                retry produces a different candidate instead of the same one.
+#                The values below are starting assumptions, not tuned.
+#   seed         optional base seed; the client adds its call index, so calls
+#                differ within a run but the run can be repeated. Unset = the
+#                server picks, so runs are not repeatable.
 requirements:
   provider: openai_compat
   model: qwen2.5:14b
@@ -11,6 +20,7 @@ requirements:
   timeout_seconds: 120
   max_tokens: 4096
   response_format_json: false
+  temperature: 0.0
 
 programmer:
   provider: openai_compat
@@ -19,6 +29,7 @@ programmer:
   timeout_seconds: 180
   max_tokens: 16384
   response_format_json: false
+  temperature: 0.7
 
 designer:
   provider: openai_compat
@@ -27,6 +38,7 @@ designer:
   timeout_seconds: 180
   max_tokens: 16384
   response_format_json: false
+  temperature: 0.4
 
 judge:
   provider: openai_compat
@@ -35,6 +47,7 @@ judge:
   timeout_seconds: 120
   max_tokens: 8192
   response_format_json: false
+  temperature: 0.0
 
 analyzer:
   provider: openai_compat
@@ -43,6 +56,7 @@ analyzer:
   timeout_seconds: 120
   max_tokens: 8192
   response_format_json: false
+  temperature: 0.0
 
 pcoder:
   provider: openai_compat
@@ -51,6 +65,7 @@ pcoder:
   timeout_seconds: 180
   max_tokens: 16384
   response_format_json: false
+  temperature: 0.7
 
 summarizer:
   provider: openai_compat
@@ -59,3 +74,4 @@ summarizer:
   timeout_seconds: 120
   max_tokens: 8192
   response_format_json: false
+  temperature: 0.0

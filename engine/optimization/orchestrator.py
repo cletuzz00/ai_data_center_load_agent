@@ -44,13 +44,16 @@ from engine.optimization.models import (
     OptimizationConfig,
     OptimizationResult,
     StopReason,
+    SuiteRepairRecord,
 )
 from engine.optimization.stopping import (
     final_status,
+    in_variant_mode,
     stop_after_failure,
     stop_before_iteration,
     stop_on_repeat,
 )
+from engine.optimization.suite_defects import defect_messages, detect_suite_defects
 from agents.pcoder.agent import PCoderAgent
 from agents.pcoder.provider import PCoderLLM
 from agents.programmer.fingerprint import spec_hash
@@ -80,11 +83,13 @@ class OptimizationOrchestrator:
         analyzer_llm: AnalyzerLLM | None = None,
         pcoder_llm: PCoderLLM | None = None,
         evaluator: CandidateEvaluator | None = None,
+        designer=None,
     ) -> None:
         self.runs_dir = runs_dir
         self.run_id = run_id or uuid4().hex
         self.optimization_config_path = optimization_config_path
         self.objective: ObjectiveSpec | None = None
+        self.designer = designer
         self.executor = executor or CodeExecutor(runs_dir=runs_dir, run_id=self.run_id)
         self.validator = validator or ElectricalValidator(runs_dir=runs_dir)
         self.judge = judge or JudgeAgent(
@@ -113,6 +118,20 @@ class OptimizationOrchestrator:
             runs_dir=runs_dir,
             run_id=self.run_id,
         )
+        self.measured_validator = None  # legacy single-dataset
+        self.measured_library = None  # set via set_measured_library()
+
+    def set_measured_validator(self, validator) -> None:
+        """Optional MeasuredRealismValidator used during candidate evaluation."""
+        self.measured_validator = validator
+        if hasattr(self.evaluator, "measured_validator"):
+            self.evaluator.measured_validator = validator
+
+    def set_measured_library(self, library) -> None:
+        """Always-on MeasuredLibrary soft guide (never hard-blocks)."""
+        self.measured_library = library
+        if hasattr(self.evaluator, "measured_library"):
+            self.evaluator.measured_library = library
 
     def run(
         self,
@@ -236,12 +255,14 @@ class OptimizationOrchestrator:
         state: _LoopState,
         history: OptimizationHistory,
     ) -> StopReason:
+        current_designer = designer_result
         for iteration in range(1, cfg.max_iterations + 1):
             previous = state.latest_evaluation
             reason = stop_before_iteration(
                 previous,
                 cfg,
                 consecutive_failures=state.consecutive_failures,
+                distinct_valid_count=state.distinct_valid_count(),
             )
             if reason is not None:
                 history.append(
@@ -251,10 +272,45 @@ class OptimizationOrchestrator:
                 return reason
             assert previous is not None and previous.analysis_result is not None
 
+            # Suite defect: same test fails every electrically-valid candidate.
+            if len(state.suite_repairs) < cfg.max_suite_repairs:
+                defects = detect_suite_defects(state.evaluations, cfg)
+                if defects:
+                    repaired = self._repair_suite(
+                        spec=spec,
+                        baseline=baseline,
+                        designer_result=current_designer,
+                        defects=defects,
+                        iteration=iteration,
+                        state=state,
+                        cfg=cfg,
+                        history=history,
+                    )
+                    if repaired is not None:
+                        current_designer = repaired
+                        # Re-evaluate prior candidates against the new suite.
+                        self._reevaluate_after_suite_repair(
+                            spec=spec,
+                            baseline=baseline,
+                            designer_result=current_designer,
+                            cfg=cfg,
+                            state=state,
+                            history=history,
+                            iteration=iteration,
+                        )
+                        continue
+
             history.append(EVENT_ITERATION_STARTED, {"iteration": iteration})
-            code_source_id, code_source, source_strategy = state.resolve_code_source(cfg)
+            variant = in_variant_mode(cfg, state.distinct_valid_count())
+            code_source_id, code_source, source_strategy = state.resolve_code_source(
+                cfg, prefer_best=True
+            )
             analysis = previous.analysis_result
             analysis_source_id = previous.candidate_id
+            if variant and state.best_evaluation is not None:
+                # Drive variants from the best valid candidate's analysis.
+                analysis = state.best_evaluation.analysis_result or analysis
+                analysis_source_id = state.best_evaluation.candidate_id
 
             history.append(
                 EVENT_CANDIDATE_GENERATION_STARTED,
@@ -264,6 +320,7 @@ class OptimizationOrchestrator:
                     "analysis_source_candidate_id": analysis_source_id,
                     "source_strategy": source_strategy,
                     "analysis_id": analysis.analysis_id,
+                    "variant_mode": variant,
                 },
             )
             pcoder_result = self.pcoder.generate_improved_code(
@@ -278,6 +335,9 @@ class OptimizationOrchestrator:
                     else None
                 ),
                 analysis_source_candidate_id=analysis_source_id,
+                force_mutation=self.pcoder.force_mutation or variant,
+                variant_mode=variant,
+                attempt_history=state.attempt_history(),
             )
             record = CandidateGenerationRecord(
                 iteration=iteration,
@@ -291,6 +351,7 @@ class OptimizationOrchestrator:
                 code_source_candidate_id=code_source_id,
                 analysis_source_candidate_id=analysis_source_id,
                 source_strategy=source_strategy,
+                mode="variant" if variant else "repair",
                 candidate_hash=pcoder_result.candidate_hash,
                 analysis_id=pcoder_result.analysis_id,
                 error_reason=pcoder_result.error_reason,
@@ -300,6 +361,7 @@ class OptimizationOrchestrator:
             if pcoder_result.status != "generated":
                 state.generations.append(record)
                 state.consecutive_failures += 1
+                state.consecutive_duplicates = 0
                 history.append(
                     EVENT_CANDIDATE_GENERATED,
                     {
@@ -329,7 +391,7 @@ class OptimizationOrchestrator:
                 record.repeated_of_candidate_id = repeated_of
                 state.generations.append(record)
                 state.repeated_candidate_ids.append(pcoder_result.candidate_id)
-                state.consecutive_failures += 1
+                state.consecutive_duplicates += 1
                 history.append(
                     EVENT_CANDIDATE_REPEATED,
                     {
@@ -339,10 +401,8 @@ class OptimizationOrchestrator:
                         "repeated_of_candidate_id": repeated_of,
                     },
                 )
-                reason = stop_on_repeat(cfg) or stop_after_failure(
-                    cfg,
-                    consecutive_failures=state.consecutive_failures,
-                    pcoder_failed=False,
+                reason = stop_on_repeat(
+                    cfg, consecutive_duplicates=state.consecutive_duplicates
                 )
                 if reason is not None:
                     history.append(
@@ -350,11 +410,13 @@ class OptimizationOrchestrator:
                         {"stop_reason": reason, "iteration": iteration},
                     )
                     return reason
+                self.pcoder.force_mutation = True
                 history.append(EVENT_ITERATION_COMPLETED, {"iteration": iteration})
                 continue
 
             state.generations.append(record)
             state.generated_candidate_ids.append(pcoder_result.candidate_id)
+            state.consecutive_duplicates = 0
             history.append(
                 EVENT_CANDIDATE_GENERATED,
                 {
@@ -369,7 +431,7 @@ class OptimizationOrchestrator:
             evaluation = self._evaluate(
                 spec=spec,
                 baseline=baseline,
-                designer_result=designer_result,
+                designer_result=current_designer,
                 candidate_id=pcoder_result.candidate_id,
                 candidate_source=pcoder_result.source_code,
                 iteration=iteration,
@@ -407,6 +469,124 @@ class OptimizationOrchestrator:
                 return reason
 
         return "MAX_ITERATIONS"
+
+    def _repair_suite(
+        self,
+        *,
+        spec: DataCenterSpec,
+        baseline: ProgrammerResult,
+        designer_result: DesignerResult,
+        defects: list,
+        iteration: int,
+        state: _LoopState,
+        cfg: OptimizationConfig,
+        history: OptimizationHistory,
+    ) -> DesignerResult | None:
+        """Ask Designer to fix suite defects; return new DesignerResult or None."""
+        messages = defect_messages(defects)
+        repair_index = len(state.suite_repairs) + 1
+        redesigned = self._designer_redesign(
+            spec, baseline, designer_result, prior_errors=messages
+        )
+        record = SuiteRepairRecord(
+            repair_index=repair_index,
+            iteration=iteration,
+            previous_design_id=designer_result.design_id,
+            new_design_id=None if redesigned is None else redesigned.design_id,
+            status="repaired"
+            if redesigned is not None and redesigned.status == "designed"
+            else "repair_failed",
+            defects=list(defects),
+            error_reason=None
+            if redesigned is not None and redesigned.status == "designed"
+            else (None if redesigned is None else redesigned.status),
+            created_at=utc_now(),
+        )
+        if redesigned is None or redesigned.status != "designed":
+            state.suite_repairs.append(record)
+            return None
+        state.suite_repairs.append(record)
+        history.append(
+            EVENT_ITERATION_COMPLETED,
+            {
+                "suite_repair": repair_index,
+                "new_design_id": redesigned.design_id,
+                "defects": [d.test_id for d in defects],
+            },
+        )
+        return redesigned
+
+    def _designer_redesign(
+        self,
+        spec: DataCenterSpec,
+        baseline: ProgrammerResult,
+        designer_result: DesignerResult,
+        *,
+        prior_errors: list[str],
+    ) -> DesignerResult | None:
+        """Call Designer.design again with suite-defect feedback in the prompt."""
+        del designer_result
+        agent = getattr(self, "designer", None)
+        if agent is None:
+            from agents.designer.agent import DesignerAgent
+
+            agent = DesignerAgent(
+                runs_dir=self.runs_dir,
+                run_id=self.run_id,
+            )
+            self.designer = agent
+        return agent.design(
+            spec,
+            baseline,
+            baseline.source_code,
+            prior_errors=prior_errors,
+        )
+
+    def _reevaluate_after_suite_repair(
+        self,
+        *,
+        spec: DataCenterSpec,
+        baseline: ProgrammerResult,
+        designer_result: DesignerResult,
+        cfg: OptimizationConfig,
+        state: _LoopState,
+        history: OptimizationHistory,
+        iteration: int,
+    ) -> None:
+        """Re-run tests for candidates that previously failed only on suite defects."""
+        to_retry = [
+            e
+            for e in list(state.evaluations)
+            if e.execution_result is not None
+            and e.execution_result.status == "tests_failed"
+            and e.electrical_validation is not None
+            and e.electrical_validation.passed
+        ]
+        for old in to_retry:
+            source = state._sources.get(old.candidate_id)
+            if not source:
+                continue
+            state.superseded_evaluations.append(old)
+            new_eval = self._evaluate(
+                spec=spec,
+                baseline=baseline,
+                designer_result=designer_result,
+                candidate_id=old.candidate_id,
+                candidate_source=source,
+                iteration=iteration,
+                cfg=cfg,
+                history=history,
+                source_candidate_id=old.source_candidate_id,
+                analysis_source_candidate_id=old.analysis_source_candidate_id,
+                generation_id=old.generation_id,
+            )
+            # Replace in-place in evaluations list.
+            for index, existing in enumerate(state.evaluations):
+                if existing.candidate_id == old.candidate_id and existing.evaluation_id == old.evaluation_id:
+                    state.evaluations[index] = new_eval
+                    break
+            state._refresh_best()
+            history.append(EVENT_CANDIDATE_EVALUATED, _evaluation_payload(new_eval))
 
     def _evaluate(
         self,
@@ -512,10 +692,13 @@ class OptimizationOrchestrator:
             valid_candidate_ids=[
                 e.candidate_id for e in state.evaluations if e.hard_gate_passed
             ],
+            distinct_valid_candidate_ids=state.distinct_valid_ids(),
             failed_candidate_ids=[
                 e.candidate_id for e in state.evaluations if not e.hard_gate_passed
             ],
             repeated_candidate_ids=list(state.repeated_candidate_ids),
+            suite_repairs=list(state.suite_repairs),
+            superseded_evaluations=list(state.superseded_evaluations),
             candidate_hashes=dict(state.candidate_hashes),
             lineage=dict(state.lineage),
             model_metadata=self._model_metadata(),
@@ -550,17 +733,38 @@ class _LoopState:
         self.generations: list[CandidateGenerationRecord] = []
         self.generated_candidate_ids: list[str] = []
         self.repeated_candidate_ids: list[str] = []
+        self.suite_repairs: list[SuiteRepairRecord] = []
+        self.superseded_evaluations: list[CandidateEvaluation] = []
         self.candidate_hashes: dict[str, str] = {}
         self.lineage: dict[str, str] = {}
         self.consecutive_failures = 0
+        self.consecutive_duplicates = 0
         self.iterations_completed = 0
         self._hash_owners: dict[str, str] = {}
+        self._profile_owners: dict[str, str] = {}
         self._sources: dict[str, str] = {}
         self._latest_generated_id: str | None = None
+        self.best_evaluation: CandidateEvaluation | None = None
 
     @property
     def latest_evaluation(self) -> CandidateEvaluation | None:
         return self.evaluations[-1] if self.evaluations else None
+
+    def distinct_valid_count(self) -> int:
+        return len(self.distinct_valid_ids())
+
+    def distinct_valid_ids(self) -> list[str]:
+        seen: set[str] = set()
+        ids: list[str] = []
+        for evaluation in self.evaluations:
+            if not evaluation.hard_gate_passed:
+                continue
+            key = evaluation.profile_hash or evaluation.candidate_hash
+            if key in seen:
+                continue
+            seen.add(key)
+            ids.append(evaluation.candidate_id)
+        return ids
 
     def record_evaluation(
         self,
@@ -569,21 +773,82 @@ class _LoopState:
         lineage_source: str | None,
         source: str,
     ) -> None:
+        if (
+            evaluation.profile_hash
+            and evaluation.profile_hash in self._profile_owners
+            and self._profile_owners[evaluation.profile_hash] != evaluation.candidate_id
+        ):
+            evaluation = evaluation.model_copy(
+                update={
+                    "duplicate_profile_of": self._profile_owners[evaluation.profile_hash]
+                }
+            )
         self.evaluations.append(evaluation)
         self.candidate_hashes[evaluation.candidate_id] = evaluation.candidate_hash
         self._hash_owners.setdefault(evaluation.candidate_hash, evaluation.candidate_id)
+        if evaluation.profile_hash:
+            self._profile_owners.setdefault(
+                evaluation.profile_hash, evaluation.candidate_id
+            )
         self._sources[evaluation.candidate_id] = source
         if lineage_source is not None:
             self.lineage[evaluation.candidate_id] = lineage_source
             self._latest_generated_id = evaluation.candidate_id
+        self._refresh_best()
+
+    def _refresh_best(self) -> None:
+        best: CandidateEvaluation | None = None
+        best_key: tuple | None = None
+        for evaluation in self.evaluations:
+            if not evaluation.hard_gate_passed:
+                continue
+            obj = evaluation.objective
+            err = obj.target_error_percent
+            score = obj.electrical_score
+            key = (
+                err if err is not None else float("inf"),
+                -(score if score is not None else float("-inf")),
+                evaluation.candidate_id,
+            )
+            if best_key is None or key < best_key:
+                best_key = key
+                best = evaluation
+        self.best_evaluation = best
 
     def hash_owner(self, candidate_hash: str) -> str | None:
         return self._hash_owners.get(candidate_hash)
 
-    def resolve_code_source(self, cfg: OptimizationConfig) -> tuple[str, str, str]:
+    def attempt_history(self) -> list[dict]:
+        history: list[dict] = []
+        for evaluation in self.evaluations[-8:]:
+            execution = evaluation.execution_result
+            electrical = evaluation.electrical_validation
+            history.append(
+                {
+                    "candidate_id": evaluation.candidate_id,
+                    "hard_gate_passed": evaluation.hard_gate_passed,
+                    "execution_status": None if execution is None else execution.status,
+                    "tests_failed": None if execution is None else execution.tests_failed,
+                    "electrical_passed": None
+                    if electrical is None
+                    else electrical.passed,
+                    "blocking_codes": []
+                    if electrical is None
+                    else [v.code for v in electrical.blocking_violations],
+                    "duplicate_profile_of": evaluation.duplicate_profile_of,
+                }
+            )
+        return history
+
+    def resolve_code_source(
+        self, cfg: OptimizationConfig, *, prefer_best: bool = False
+    ) -> tuple[str, str, str]:
         """Return (code_source_candidate_id, source_text, source_strategy)."""
         if cfg.strategy == "independent" or self._latest_generated_id is None:
             return BASELINE_CANDIDATE_ID, self.baseline_source, "baseline"
+        if prefer_best and self.best_evaluation is not None:
+            candidate_id = self.best_evaluation.candidate_id
+            return candidate_id, self._sources[candidate_id], "previous_candidate"
         candidate_id = self._latest_generated_id
         return candidate_id, self._sources[candidate_id], "previous_candidate"
 

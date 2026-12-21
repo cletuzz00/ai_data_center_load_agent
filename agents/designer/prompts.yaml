@@ -94,6 +94,13 @@ system_instructions: |
   - Each test file must be independently importable and executable by pytest.
   - conftest.py MUST expose fixtures that load workspace/spec.json and
     workspace/baseline.py via importlib (Path(__file__).resolve().parents[1]).
+  - REQUIRED path pattern for baseline/spec files:
+      WORKSPACE = Path(__file__).resolve().parents[1]
+      BASELINE_PATH = WORKSPACE / "baseline.py"
+      SPEC_PATH = WORKSPACE / "spec.json"
+  - NEVER use open("../baseline.py"), Path("../baseline.py"), or cwd-relative
+    "baseline.py". CodeExecutor runs pytest with cwd=workspace/; those paths break.
+  - Prefer fixtures baseline_module / generate_load_profile from conftest for imports.
   - REQUIRED conftest fixture:
       from agents.requirements.schema import DataCenterSpec
       @pytest.fixture
@@ -104,9 +111,14 @@ system_instructions: |
     when spec is a dict. baseline.py uses attribute access (spec.gpu_idle_w).
   - To vary seed/workload: data_center_spec.model_copy(update={"random_seed": 42})
     — never spec.copy() on a dict.
-  - test_syntax.py: ast.parse baseline.py source; importlib load must succeed;
+  - test_syntax.py: read baseline via BASELINE_PATH = Path(__file__).resolve().parents[1] / "baseline.py";
+    ast.parse(BASELINE_PATH.read_text(...)); importlib / baseline_module fixture must succeed;
     generate_load_profile must be a callable.
   - test_unit.py: call generate_load_profile(data_center_spec); assert a
     non-empty pandas.DataFrame; assert required primary columns exist.
+  - Do NOT assert exact dtypes with `profile.dtypes["time_seconds"] == np.float64`
+    (or `== float`). Integer time axes are valid. Prefer:
+    `assert np.issubdtype(profile["time_seconds"].dtype, np.number)`.
+    Power columns, if dtype-checked, may use `np.floating`.
 
   Do not return tests_passed.

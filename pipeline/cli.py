@@ -45,6 +45,26 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Run one-shot Pipeline (no OptimizationOrchestrator / Finalizer).",
     )
+    parser.add_argument(
+        "--measured-dataset",
+        type=Path,
+        default=None,
+        help=(
+            "Optional legacy single measured CSV (with --measured-manifest). "
+            "The multi-dataset measured library is on by default."
+        ),
+    )
+    parser.add_argument(
+        "--measured-manifest",
+        type=Path,
+        default=None,
+        help="Legacy measured manifest YAML (e.g. datasets/frontier/manifest.yaml).",
+    )
+    parser.add_argument(
+        "--no-measured-library",
+        action="store_true",
+        help="Disable the always-on measured library soft guide.",
+    )
     return parser.parse_args()
 
 
@@ -179,10 +199,17 @@ def _run_oneshot(args: argparse.Namespace) -> None:
 
 def _run_end_to_end(args: argparse.Namespace) -> None:
     objective = _objective_from_args(args)
+    if (args.measured_dataset is None) ^ (args.measured_manifest is None):
+        raise SystemExit(
+            "Both --measured-dataset and --measured-manifest are required together"
+        )
     runner = EndToEndRunner(
         runs_dir=str(args.runs_dir),
         run_id=args.run_id,
         models_config_path=args.models_config,
+        measured_dataset=args.measured_dataset,
+        measured_manifest=args.measured_manifest,
+        enable_measured_library=not args.no_measured_library,
     )
     if args.message:
         print_end_to_end(

@@ -65,7 +65,7 @@ class GPUConfig(_StrictModel):
         return self
 
 
-class ServerConfig(_StrictModel):
+class NodeConfig(_StrictModel):
     n_gpus: int = Field(ge=1)
     p_cpu_w: float = Field(ge=0)
     p_memory_w: float = Field(ge=0)
@@ -74,7 +74,7 @@ class ServerConfig(_StrictModel):
 
 
 class FacilityConfig(_StrictModel):
-    n_servers: int = Field(ge=1)
+    n_nodes: int = Field(ge=1)
     pue: float = Field(ge=1)
     power_factor: float = Field(gt=0, le=1)
     site_capacity_w: float = Field(gt=0)
@@ -85,7 +85,7 @@ class DatacenterConfig(_StrictModel):
     time: TimeConfig
     workload: WorkloadConfig
     gpu: GPUConfig
-    server: ServerConfig
+    node: NodeConfig
     facility: FacilityConfig
 
 

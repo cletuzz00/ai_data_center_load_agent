@@ -73,6 +73,7 @@ class AnalyzerAgent:
         *,
         candidate_source: str | None = None,
         candidate_id: str | None = None,
+        measured_validation=None,
     ) -> AnalysisResult:
         analysis_id = f"analysis_{uuid4().hex[:12]}"
         now = utc_now()
@@ -140,6 +141,7 @@ class AnalyzerAgent:
             electrical=validation_result,
             judge=judge_assessment,
             candidate_state=state,
+            measured_validation=measured_validation,
             max_source_chars=self.max_source_chars,
         )
         prompt = build_analyzer_prompt(context)

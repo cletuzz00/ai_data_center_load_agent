@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from engine.electrical.facility import overhead_breakdown_w, total_power_w
-from agents.programmer.contracts import PRIMARY_COLUMNS, REQUIRED_COLUMNS
+from agents.programmer.contracts import PRIMARY_COLUMNS, REQUIRED_COLUMNS, REQUIRED_DETAILED_COLUMNS
 from agents.requirements.facility_defaults import default_cooling_fraction_of_overhead
 from agents.requirements.schema import DataCenterSpec
 from tests.electrical_validator.helpers import build_consistent_profile, make_execution_result
@@ -29,7 +29,7 @@ def test_overhead_breakdown_reconciles_with_pue() -> None:
 
 
 def test_primary_columns_contract() -> None:
-    assert REQUIRED_COLUMNS == PRIMARY_COLUMNS
+    assert REQUIRED_COLUMNS == PRIMARY_COLUMNS + REQUIRED_DETAILED_COLUMNS
     assert PRIMARY_COLUMNS == (
         "time_seconds",
         "total_power_mw",
@@ -43,78 +43,37 @@ def test_cooling_fraction_default_from_yaml() -> None:
     assert default_cooling_fraction_of_overhead() == pytest.approx(0.85)
 
 
-def test_validator_assumes_default_when_cooling_fraction_unset(tmp_path: Path) -> None:
-    from engine.validation.checks._helpers import resolve_cooling_fraction
-
-    spec = DataCenterSpec(
+def _fleet(cooling_fraction: float | None = 0.85) -> DataCenterSpec:
+    # Full utilization: (8 × 700 + 1900) W/node × 10,000 = 75 MW IT.
+    return DataCenterSpec(
         site_capacity_mw=100.0,
-        number_of_servers=100,
-        gpus_per_server=8,
+        number_of_nodes=10_000,
+        gpus_per_node=8,
         gpu_idle_w=100.0,
         gpu_max_w=700.0,
-        cpu_power_w=300.0,
+        cpu_power_w=1650.0,
         memory_power_w=150.0,
-        other_server_power_w=100.0,
-        psu_efficiency=0.95,
+        other_node_power_w=100.0,
+        psu_efficiency=1.0,
         pue=1.2,
         power_factor=0.95,
-        cooling_fraction_of_overhead=None,
+        cooling_fraction_of_overhead=cooling_fraction,
         workload_type="training",
-        duration_hours=120.0 / 3600.0,
+        duration_hours=1,
         timestep_seconds=60,
         random_seed=0,
     )
-    assert resolve_cooling_fraction(spec) == pytest.approx(0.85)
-    it = 75.0
-    total = it * 1.2
-    overhead = total - it
-    frame = pd.DataFrame(
-        {
-            "time_seconds": [0.0, 60.0],
-            "total_power_mw": [total, total],
-            "it_power_mw": [it, it],
-            "cooling_power_mw": [overhead * 0.85, overhead * 0.85],
-            "auxiliary_power_mw": [overhead * 0.15, overhead * 0.15],
-        }
-    )
-    execution = make_execution_result(tmp_path, spec, frame)
-    result = ElectricalValidator(runs_dir=tmp_path).validate(spec, execution)
-    assert result.passed is True
-    assert not any(v.code == "INVALID_OVERHEAD_CONFIGURATION" for v in result.blocking_violations)
 
 
-def test_validator_accepts_reconciled_profile(tmp_path: Path) -> None:
-    spec = DataCenterSpec(
-        site_capacity_mw=100.0,
-        number_of_servers=100,
-        gpus_per_server=8,
-        gpu_idle_w=100.0,
-        gpu_max_w=700.0,
-        cpu_power_w=300.0,
-        memory_power_w=150.0,
-        other_server_power_w=100.0,
-        psu_efficiency=0.95,
-        pue=1.2,
-        power_factor=0.95,
-        cooling_fraction_of_overhead=0.85,
-        workload_type="training",
-        duration_hours=120.0 / 3600.0,
-        timestep_seconds=60,
-        random_seed=0,
-    )
-    it = 75.0
-    total = it * 1.2
-    overhead = total - it
-    synthetic = pd.DataFrame(
-        {
-            "time_seconds": [0.0, 60.0],
-            "total_power_mw": [total, total],
-            "it_power_mw": [it, it],
-            "cooling_power_mw": [overhead * 0.85, overhead * 0.85],
-            "auxiliary_power_mw": [overhead * 0.15, overhead * 0.15],
-        }
-    )
-    execution = make_execution_result(tmp_path, spec, synthetic)
+def _profile(spec: DataCenterSpec) -> pd.DataFrame:
+    utilization = 0.5 + 0.5 * np.cos(np.arange(60) * 2 * np.pi / 60)
+    return build_consistent_profile(spec, utilization=utilization)
+
+
+@pytest.mark.parametrize("fraction", [0.85, None], ids=["explicit", "documented-default"])
+def test_validator_accepts_reconciled_profile(tmp_path: Path, fraction: float | None) -> None:
+    spec = _fleet(fraction)
+    execution = make_execution_result(tmp_path, spec, _profile(spec))
     result = ElectricalValidator(runs_dir=tmp_path).validate(spec, execution)
     assert result.passed is True
     assert result.metrics.peak_total_power_mw == pytest.approx(90.0)
@@ -123,36 +82,9 @@ def test_validator_accepts_reconciled_profile(tmp_path: Path) -> None:
 
 
 def test_validator_capacity_on_total_power(tmp_path: Path) -> None:
-    spec = DataCenterSpec(
-        site_capacity_mw=100.0,
-        number_of_servers=100,
-        gpus_per_server=8,
-        gpu_idle_w=100.0,
-        gpu_max_w=700.0,
-        cpu_power_w=0.0,
-        memory_power_w=0.0,
-        other_server_power_w=0.0,
-        psu_efficiency=0.95,
-        pue=1.2,
-        power_factor=0.95,
-        cooling_fraction_of_overhead=0.85,
-        workload_type="training",
-        duration_hours=120.0 / 3600.0,
-        timestep_seconds=60,
-        random_seed=0,
-    )
-    it = 90.0
-    total = it * 1.2  # 108 MW > 100 MW capacity
-    overhead = total - it
-    frame = pd.DataFrame(
-        {
-            "time_seconds": [0.0, 60.0],
-            "total_power_mw": [total, total],
-            "it_power_mw": [it, it],
-            "cooling_power_mw": [overhead * 0.85, overhead * 0.85],
-            "auxiliary_power_mw": [overhead * 0.15, overhead * 0.15],
-        }
-    )
+    spec = _fleet().model_copy(update={"site_capacity_mw": 80.0})
+    frame = _profile(spec)
+    assert frame.it_power_mw.max() < spec.site_capacity_mw < frame.total_power_mw.max()
     execution = make_execution_result(tmp_path, spec, frame)
     result = ElectricalValidator(runs_dir=tmp_path).validate(spec, execution)
     assert result.passed is False

@@ -151,8 +151,8 @@ def _spec_summary(spec: DataCenterSpec) -> dict:
     data = spec.model_dump(mode="json")
     keys = (
         "site_capacity_mw",
-        "number_of_servers",
-        "gpus_per_server",
+        "number_of_nodes",
+        "gpus_per_node",
         "pue",
         "power_factor",
         "workload_type",

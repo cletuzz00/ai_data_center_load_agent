@@ -10,6 +10,7 @@ from agents.requirements.policy import (
     REQUIRED_FOR_BASELINE,
 )
 from agents.requirements.schema import DataCenterSpec, ReadinessResult, RequirementsState
+from agents.requirements.units import QUANTITY_FIELDS, RAMP_FIELD
 
 
 def evaluate_readiness(
@@ -32,8 +33,8 @@ def evaluate_readiness(
     warnings: list[str] = list(extra_warnings or [])
 
     _check_positive(spec, "site_capacity_mw", invalid)
-    _check_positive_int(spec, "number_of_servers", invalid)
-    _check_positive_int(spec, "gpus_per_server", invalid)
+    _check_positive_int(spec, "number_of_nodes", invalid)
+    _check_positive_int(spec, "gpus_per_node", invalid)
     if spec.gpu_idle_w is not None and spec.gpu_idle_w < 0:
         invalid.append("gpu_idle_w")
     if spec.gpu_max_w is not None and spec.gpu_max_w <= 0:
@@ -54,6 +55,7 @@ def evaluate_readiness(
     _check_positive_int(spec, "timestep_seconds", invalid)
     if spec.max_ramp_mw_per_min is not None and spec.max_ramp_mw_per_min <= 0:
         invalid.append("max_ramp_mw_per_min")
+    _check_workload_model(spec, invalid)
 
     invalid = _unique(invalid)
     conflicts = _unique(conflicts)
@@ -64,6 +66,7 @@ def evaluate_readiness(
         invalid_fields=invalid,
         conflicting_fields=conflicts,
         ambiguities=ambiguities if ambiguities is not None else state.ambiguities,
+        unreadable_fields=extra_invalid,
     )
     return ReadinessResult(
         ready=ready,
@@ -82,6 +85,7 @@ def build_clarification_questions(
     invalid_fields: list[str],
     conflicting_fields: list[str],
     ambiguities: list[str] | None = None,
+    unreadable_fields: list[str] | None = None,
 ) -> list[str]:
     """Build a short prioritized question list that recovers blocking defects."""
     questions: list[str] = []
@@ -112,11 +116,19 @@ def build_clarification_questions(
         if field in covered:
             continue
         value = getattr(spec, field, None)
-        questions.append(
-            f"{context}{FIELD_LABELS.get(field, field)} is invalid"
-            + (f" ({value})" if value is not None else "")
-            + ". What valid value should be used?"
-        )
+        label = FIELD_LABELS.get(field, field)
+        if field in (unreadable_fields or []):
+            units = ""
+            if field in QUANTITY_FIELDS:
+                units = " Include the power unit (W, kW, MW or GW)"
+                units += " and time basis (per second, minute or hour)." if field == RAMP_FIELD else "."
+            questions.append(f"Could not use the update for {label}. What value should be used?{units}")
+        else:
+            questions.append(
+                f"{context}{label} is invalid"
+                + (f" ({value})" if value is not None else "")
+                + ". What valid value should be used?"
+            )
         covered.add(field)
         if len(questions) >= MAX_CLARIFICATION_QUESTIONS:
             return questions
@@ -170,6 +182,29 @@ def _check_unit_interval_open_closed(
         invalid.append(field)
 
 
+def _check_workload_model(spec: DataCenterSpec, invalid: list[str]) -> None:
+    """Structural checks only. Never invent a model; absence is allowed."""
+    model = spec.workload_model
+    if model is None:
+        return
+    if not model.job_classes:
+        invalid.append("workload_model")
+        return
+    share_sum = sum(float(job.gpu_share) for job in model.job_classes)
+    if share_sum <= 0 or share_sum > 1.0 + 1e-9:
+        invalid.append("workload_model")
+    for job in model.job_classes:
+        if job.mean_duration_seconds <= 0:
+            invalid.append("workload_model")
+            break
+        if (
+            job.arrival_rate_per_hour is not None
+            and job.arrival_rate_per_hour <= 0
+        ):
+            invalid.append("workload_model")
+            break
+
+
 def _unique(values: list[str]) -> list[str]:
     seen: set[str] = set()
     ordered: list[str] = []
@@ -191,10 +226,10 @@ def _known_summary(spec: DataCenterSpec) -> str:
     parts: list[str] = []
     if spec.site_capacity_mw is not None:
         parts.append(f"a {spec.site_capacity_mw:g} MW site")
-    if spec.number_of_servers is not None:
-        parts.append(f"{spec.number_of_servers:,} servers")
-    if spec.gpus_per_server is not None:
-        parts.append(f"{spec.gpus_per_server} GPUs per server")
+    if spec.number_of_nodes is not None:
+        parts.append(f"{spec.number_of_nodes:,} nodes")
+    if spec.gpus_per_node is not None:
+        parts.append(f"{spec.gpus_per_node} GPUs per node")
     if spec.pue is not None:
         parts.append(f"PUE {spec.pue:g}")
     if spec.workload_type is not None:
@@ -207,9 +242,9 @@ def _known_summary(spec: DataCenterSpec) -> str:
 
 
 def _group_question(spec: DataCenterSpec, group: frozenset[str], context: str) -> str:
-    if group == frozenset({"number_of_servers", "gpus_per_server"}):
+    if group == frozenset({"number_of_nodes", "gpus_per_node"}):
         return (
-            f"{context}How many servers and how many GPUs per server should be modeled?"
+            f"{context}How many nodes and how many GPUs per node should be modeled?"
         )
     if group == frozenset({"gpu_idle_w", "gpu_max_w"}):
         return (

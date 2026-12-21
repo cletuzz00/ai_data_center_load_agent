@@ -1,0 +1,48 @@
+dataset_id: last_hawk_2023
+project_name: HLRS Hawk (HPE Apollo 9000)
+site_capacity_mw: 3.45
+number_of_nodes: null
+gpus_per_node: null
+gpu_model: null
+workload_type: mixed
+timestep_seconds: 900
+workload_tags:
+- hpc_facility
+- training
+- mixed
+peer_kind: power
+shape_only: false
+architecture:
+  facility: HLRS Stuttgart (Germany)
+  system: HPE Apollo 9000
+  hardware_overprovisioned: true
+published_operation:
+  nameplate_tdp_mw: 4.49
+  provisioned_power_mw: 3.45
+  dataset_begin: '2023-03-01'
+  dataset_end: '2023-12-31'
+  sampling_seconds: 900
+  telemetry_includes:
+  - CDUs
+  - CPUs
+  - GPUs
+  - service_cabinets
+  - storage
+train_derived:
+  mean_total_mw: 2.7985420142575457
+  max_total_mw: 3.312
+  mean_it_mw: null
+  max_it_mw: null
+  mean_auxiliary_mw: null
+  mean_pue_observed: null
+  load_factor: 0.8449704149328339
+  n_samples_train: 13186
+provenance:
+  telemetry_source: LLNL LAST Power-Provisioning Dataset (ICS'25)
+  paper_title: A Global Perspective on Supercomputer Power Provisioning
+  paper_doi: 10.1145/3721145.3734532
+  github: https://github.com/LLNL/LAST/tree/main/Power-Provisioning-Dataset
+  notes:
+  - "Provisioned 3.45 MW vs nameplate TDP 4.49 MW (LAST paper Table 1 / \xA79.3)."
+  - Loader drops leading zero-power prefix (~1500 rows) noted in upstream README.
+  - "Held-out evaluation only \u2014 not an always-on measured-library peer."

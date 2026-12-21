@@ -62,6 +62,12 @@ def build_analyzer_prompt(
         "### EXECUTION SUMMARY\n" + context.execution_summary,
         "### TEST FAILURE SUMMARY\n" + context.test_summary,
         "### ELECTRICAL VALIDATION\n" + context.electrical_summary,
+        "### PLAUSIBILITY REPAIR HINTS\n"
+        "If plausibility_repair_hints appear in ELECTRICAL VALIDATION, use those "
+        "numeric targets when writing improvement_actions. Do not change validator "
+        "thresholds.",
+        "### MEASURED REALISM (holdout series + features)\n"
+        + context.measured_summary,
         "### JUDGE ASSESSMENT\n" + context.judge_summary,
         "### CURRENTLY PASSING BEHAVIOR\n" + context.passing_behavior,
         "### CONSTRAINTS TO PRESERVE\n"

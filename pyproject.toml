@@ -13,6 +13,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest", "httpx"]
 llm = ["httpx"]
+viz = ["matplotlib", "jupyter", "ipykernel"]
 
 [build-system]
 requires = ["setuptools>=68"]

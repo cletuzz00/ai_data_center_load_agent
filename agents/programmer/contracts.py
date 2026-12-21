@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PROMPT_VERSION = "programmer_v3"
+PROMPT_VERSION = "programmer_v6"
 
 REQUIRED_ENTRYPOINT = "generate_load_profile"
 
@@ -15,59 +15,67 @@ PRIMARY_COLUMNS = (
     "auxiliary_power_mw",
 )
 
-# Internal / research columns. May be present for validation and debugging.
-DETAILED_COLUMNS = (
+# Detailed columns required so ElectricalValidator can check GPU/node/IT equations.
+# Finalizer still ships only PRIMARY_COLUMNS in the user-facing load_profile.csv.
+REQUIRED_DETAILED_COLUMNS = (
     "gpu_utilization",
     "gpu_power_w",
-    "server_power_w",
+    "node_power_w",
+)
+
+# Optional research columns.
+OPTIONAL_DETAILED_COLUMNS = (
     "apparent_power_mva",
     "reactive_power_mvar",
 )
 
-# Generators should emit primary columns. Detailed columns are recommended.
-REQUIRED_COLUMNS = PRIMARY_COLUMNS
+# Backward-compatible alias (required + optional detailed).
+DETAILED_COLUMNS = REQUIRED_DETAILED_COLUMNS + OPTIONAL_DETAILED_COLUMNS
+
+# Generators must emit primary + required detailed columns.
+REQUIRED_COLUMNS = PRIMARY_COLUMNS + REQUIRED_DETAILED_COLUMNS
 
 TRUSTED_APIS = (
+    "engine.electrical.agent_profile.build_agent_profile",
     "engine.electrical.gpu.gpu_power_w",
-    "engine.electrical.server.server_internal_power_w",
-    "engine.electrical.server.server_input_power_w",
+    "engine.electrical.node.node_internal_power_w",
+    "engine.electrical.node.node_input_power_w",
     "engine.electrical.facility.it_power_w",
     "engine.electrical.facility.facility_power_w",
     "engine.electrical.facility.total_power_w",
     "engine.electrical.facility.overhead_breakdown_w",
     "engine.electrical.facility.apparent_power_va",
     "engine.electrical.facility.reactive_power_var",
+    "engine.electrical.workload.generate_ar1_utilization",
 )
 
 API_DESCRIPTION = """
-Trusted electrical APIs (import these; do not reimplement their equations):
+Generate only the workload utilization. Use this trusted electrical entrypoint:
 
-- engine.electrical.gpu.gpu_power_w(utilization, p_idle_w, p_max_w)
-- engine.electrical.server.server_internal_power_w(p_gpu_w, n_gpus, p_cpu_w, p_memory_w, p_misc_w)
-- engine.electrical.server.server_input_power_w(p_server_internal_w, psu_efficiency)
-- engine.electrical.facility.it_power_w(p_server_input_w, n_servers)
-- engine.electrical.facility.total_power_w(p_it_w, pue)
-- engine.electrical.facility.overhead_breakdown_w(p_it_w, pue, cooling_fraction_of_overhead)
-  -> (total_w, cooling_w, auxiliary_w)
-- engine.electrical.facility.facility_power_w(p_it_w, pue)  # alias of total_power_w
-- engine.electrical.facility.apparent_power_va(p_facility_w, power_factor)
-- engine.electrical.facility.reactive_power_var(p_facility_w, s_facility_va)
+    from engine.electrical.agent_profile import build_agent_profile
+    # In generate_load_profile, after constructing utilization:
+    return build_agent_profile(spec, utilization)
+
+Pass one finite utilization fraction in [0, 1] for each of
+int(round(spec.duration_hours * 3600 / spec.timestep_seconds)) samples.
+The builder creates the time axis and all required and recommended columns.
+Return its DataFrame unchanged. Do not write your own electrical equations,
+unit conversions, capacity caps, ramp limiter, or CSV repair logic.
 
 Do not call engine.electrical.load_generator.generate_load_profile as the public
 entrypoint. That function takes DatacenterConfig and different column names.
-Compose the physics functions above, then adapt units and column names.
 """
 
 EQUATIONS_CONTRACT = """
 Power chain:
 
-GPU utilization -> GPU power -> server power -> IT power -> total facility power
+GPU utilization -> GPU power -> node power -> IT power -> total facility power
 -> cooling + auxiliary overhead split -> DataFrame -> load_profile.csv
 
 P_gpu(t) = P_gpu_idle + utilization(t) * (P_gpu_max - P_gpu_idle)
-P_server_internal(t) = n_gpus * P_gpu(t) + P_cpu + P_memory + P_other
-P_server_input(t) = P_server_internal(t) / PSU_efficiency
-P_IT(t) = n_servers * P_server_input(t)
+P_node_internal(t) = n_gpus * P_gpu(t) + P_cpu + P_memory + P_other
+P_node_input(t) = P_node_internal(t) / PSU_efficiency
+P_IT(t) = n_nodes * P_node_input(t)
 P_total(t) = P_IT(t) * PUE
 overhead(t) = P_total(t) - P_IT(t)
 P_cooling(t) = overhead(t) * cooling_fraction_of_overhead
@@ -79,9 +87,17 @@ Therefore:
 
 Do NOT also add cooling/auxiliary on top of PUE (that would double-count).
 
-Optional detailed outputs (MW/MVA/MVAR):
+The builder computes in W, VA, var and divides by 1,000,000 exactly once at
+the output boundary for MW, MVA, Mvar. Never divide watts by 1,000 for MW.
+gpu_power_w and node_power_w (AC node input) remain in watts.
+The reported gpu_utilization is the utilization that produced these powers.
+An explicit max_ramp_mw_per_min bounds utilization changes using the full
+facility power swing and the actual timestep. When null, there is no ramp
+limit; site_capacity_mw never supplies an implicit limit or scale factor.
+
+Apparent and reactive power:
 S(t) = P_total(t) / power_factor
-Q(t) = sqrt(max(S(t)^2 - P_total(t)^2, 0))
+Q(t) = sqrt(S(t)^2 - P_total(t)^2)
 """
 
 OUTPUT_CONTRACT = """
@@ -92,15 +108,15 @@ Required function:
 Required PRIMARY columns (user-facing):
     time_seconds, total_power_mw, it_power_mw, cooling_power_mw, auxiliary_power_mw
 
-Recommended DETAILED columns (research/validation):
-    gpu_utilization, gpu_power_w, server_power_w,
+Required DETAILED columns (equation validation):
+    gpu_utilization, gpu_power_w, node_power_w
+
+Recommended DETAILED columns:
     apparent_power_mva, reactive_power_mvar
 
-Use cooling_fraction_of_overhead from the spec when set.
-If cooling_fraction_of_overhead is null, use the documented facility default
-(config/facility_defaults.yaml, currently 0.85) for the overhead split and list
-that in assumptions_used. Electrical validation applies the same default when
-the field is unset.
+The builder uses cooling_fraction_of_overhead from the spec when set.
+When null, it uses the documented facility default (config/facility_defaults.yaml);
+list this fallback in assumptions_used. Do not modify the spec.
 
 Required CLI (CodeExecutor runs exactly):
     python baseline.py --spec spec.json --output outputs/load_profile.csv
@@ -128,11 +144,14 @@ Use argparse. Do NOT use sys.argv[1] for the path (that would be the string
     if __name__ == "__main__":
         main()
 
-Workload: numpy.random.default_rng(random_seed); utilization in [0, 1];
-deterministic; training = high/moderate variation; inference = lower/burstier;
-mixed = blend; synthetic = generic bounded profile.
+Workload: generate seeded, temporally persistent utilization appropriate to
+workload_type using numpy.random.default_rng(random_seed). Held levels,
+smoothly varying levels, or another persistent process are fine; AR(1) is
+optional. Do not draw independent levels every timestep or invent job schedules
+for coarse workloads. If a legacy/programmatic spec supplies workload_model,
+honor its job classes, idle floor, and daily cycle in the utilization input.
 
-If cpu_power_w, memory_power_w, other_server_power_w, or random_seed is null,
+If cpu_power_w, memory_power_w, other_node_power_w, or random_seed is null,
 you may use 0.0 / 0 only if listed in assumptions_used.
 Do not invent GPU, PUE, or power-factor values.
 Do not modify trusted project modules.

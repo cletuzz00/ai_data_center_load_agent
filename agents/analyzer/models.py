@@ -28,7 +28,7 @@ RootCauseCategory = Literal[
     "testing",
     "requirements",
     "gpu_model",
-    "server_model",
+    "node_model",
     "it_aggregation",
     "facility_model",
     "capacity",

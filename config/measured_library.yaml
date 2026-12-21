@@ -1,0 +1,14 @@
+# Always-on soft measured library (Layer 2). Never hard-blocks candidates.
+enabled: true
+registry_path: datasets/registry.yaml
+max_peers: 3
+min_similarity: 0.15
+always_include_shape_peers: true
+capacity_log_weight: 1.0
+pue_weight: 0.5
+workload_tag_weight: 0.75
+# Emit Analyzer repair hints when best peer distance exceeds this (soft only).
+hint_distance_threshold: 1.5
+absolute_mw_capacity_ratio: 2.0
+window_seed: 0
+max_excerpt_points: 50

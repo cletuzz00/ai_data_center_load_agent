@@ -1,0 +1,53 @@
+# Always-on measured library registry. Soft guide only (never hard-blocks).
+# Rich facility/provenance details live in each datasets/*/reference_spec.yaml
+# (sourced from the local paper PDFs). Scoring fields below stay extract-scale.
+datasets:
+  - dataset_id: frontier_2023
+    manifest: datasets/frontier/manifest.yaml
+    enabled: true
+    site_capacity_mw: 29.0
+    reference_pue: 1.05
+    workload_tags: [hpc_facility, training, mixed]
+    peer_kind: power
+    shape_only: false
+    weight: 1.0
+
+  - dataset_id: m100_2022
+    manifest: datasets/m100/manifest.yaml
+    enabled: true
+    site_capacity_mw: 1.6
+    reference_pue: 1.4
+    workload_tags: [hpc_facility, training, mixed]
+    peer_kind: power
+    shape_only: false
+    weight: 1.0
+
+  - dataset_id: mit_supercloud_week
+    manifest: datasets/mit/manifest.yaml
+    enabled: true
+    site_capacity_mw: 0.3
+    reference_pue: null
+    workload_tags: [campus_cluster, mixed, inference]
+    peer_kind: power
+    shape_only: false
+    weight: 1.0
+
+  - dataset_id: google_cella_pdu10
+    manifest: datasets/google/manifest.yaml
+    enabled: true
+    site_capacity_mw: null
+    reference_pue: null
+    workload_tags: [cloud_pdu_util, inference, mixed]
+    peer_kind: shape
+    shape_only: true
+    weight: 0.75
+
+  - dataset_id: summit_20200101_nodes
+    manifest: datasets/summit/manifest.yaml
+    enabled: true
+    site_capacity_mw: 0.05
+    reference_pue: null
+    workload_tags: [node_level_hpc, training, hpc_facility]
+    peer_kind: partial
+    shape_only: true
+    weight: 0.5

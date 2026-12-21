@@ -12,9 +12,9 @@ from __future__ import annotations
 import numpy as np
 
 
-def it_power_w(p_server_input_w: np.ndarray, n_servers: int) -> np.ndarray:
-    """Return IT load: n_servers * P_server_input."""
-    return np.asarray(p_server_input_w, dtype=np.float64) * n_servers
+def it_power_w(p_node_input_w: np.ndarray, n_nodes: int) -> np.ndarray:
+    """Return IT load: n_nodes * P_node_input."""
+    return np.asarray(p_node_input_w, dtype=np.float64) * n_nodes
 
 
 def facility_power_w(p_it_w: np.ndarray, pue: float) -> np.ndarray:

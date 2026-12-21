@@ -43,7 +43,7 @@ engine/          # deterministic (no LLM authority)
   finalization/  optimization/
 
 shared/          # cross-cutting helpers
-  llm/  candidates/  experiments/  paths.py
+  llm/  candidates/  paths.py
 
 pipeline/        # end-to-end runner + CLI
 config/  tests/  runs/  outputs/

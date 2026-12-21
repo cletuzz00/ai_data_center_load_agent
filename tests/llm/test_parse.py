@@ -16,8 +16,8 @@ def test_parse_fenced_json() -> None:
 
 
 def test_parse_raw_json() -> None:
-    payload = parse_json_object('{"number_of_servers": 10}')
-    assert payload["number_of_servers"] == 10
+    payload = parse_json_object('{"number_of_nodes": 10}')
+    assert payload["number_of_nodes"] == 10
 
 
 def test_parse_any_fence() -> None:

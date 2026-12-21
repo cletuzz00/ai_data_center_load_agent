@@ -17,8 +17,8 @@ gpu:
   p_idle_w: 100.0
   p_max_w: 700.0
 
-server:
-  # PLACEHOLDER ASSUMPTION: homogeneous GPU server and constant auxiliaries.
+node:
+  # PLACEHOLDER ASSUMPTION: homogeneous GPU node and constant auxiliaries.
   n_gpus: 8
   p_cpu_w: 300.0
   p_memory_w: 100.0
@@ -27,7 +27,7 @@ server:
 
 facility:
   # PLACEHOLDER ASSUMPTION: homogeneous fleet, constant PUE and power factor.
-  n_servers: 100
+  n_nodes: 100
   pue: 1.3
   power_factor: 0.95
   # PLACEHOLDER ASSUMPTION: site electrical capacity, watts.

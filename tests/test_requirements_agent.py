@@ -12,10 +12,10 @@ from agents.requirements.storage import load_state, read_history
 from agents.requirements.validator import evaluate_readiness
 
 INCOMPLETE_100MW = "Generate an electrical load profile for a 100 MW AI data center."
-SERVERS_AND_GPUS = "Use 10,000 servers and 8 GPUs per server."
+NODES_AND_GPUS = "Use 10,000 nodes and 8 GPUs per node."
 FULL_BASELINE = (
     "Generate a load model for a 100 MW AI data center. "
-    "Use 10,000 servers and 8 GPUs per server. "
+    "Use 10,000 nodes and 8 GPUs per node. "
     "GPU idle power 100 W and max power 700 W. "
     "PSU efficiency 0.94. PUE 1.3. Power factor 0.95. "
     "Workload type training. Duration 1 hour. Timestep 1 second."
@@ -43,11 +43,11 @@ def test_a_incomplete_initial_request(tmp_path: Path) -> None:
 def test_b_progressive_completion_preserves_capacity(tmp_path: Path) -> None:
     agent = _agent(tmp_path)
     first = agent.process("Generate a load model for a 100 MW AI data center.")
-    second = agent.process(SERVERS_AND_GPUS)
+    second = agent.process(NODES_AND_GPUS)
     assert first.state.spec.site_capacity_mw == 100
     assert second.state.spec.site_capacity_mw == 100
-    assert second.state.spec.number_of_servers == 10_000
-    assert second.state.spec.gpus_per_server == 8
+    assert second.state.spec.number_of_nodes == 10_000
+    assert second.state.spec.gpus_per_node == 8
     assert second.status == "needs_clarification"
 
 
@@ -83,8 +83,8 @@ def test_f_all_baseline_fields_ready(tmp_path: Path) -> None:
     assert result.status == "ready_for_programming"
     assert result.spec is not None
     assert result.spec.site_capacity_mw == 100
-    assert result.spec.number_of_servers == 10_000
-    assert result.spec.gpus_per_server == 8
+    assert result.spec.number_of_nodes == 10_000
+    assert result.spec.gpus_per_node == 8
     assert result.spec.gpu_idle_w == 100
     assert result.spec.gpu_max_w == 700
     assert result.spec.pue == 1.3
@@ -109,10 +109,10 @@ def test_h_resume_from_json_without_transcript(tmp_path: Path) -> None:
         runs_dir=str(tmp_path),
         run_id="resume",
     )
-    second = resumed.process(SERVERS_AND_GPUS)
+    second = resumed.process(NODES_AND_GPUS)
     assert second.state.spec.site_capacity_mw == 100
-    assert second.state.spec.number_of_servers == 10_000
-    assert second.state.spec.gpus_per_server == 8
+    assert second.state.spec.number_of_nodes == 10_000
+    assert second.state.spec.gpus_per_node == 8
     assert second.state.original_user_request == INCOMPLETE_100MW
 
 
@@ -148,10 +148,11 @@ def test_canned_extraction_is_used_when_provided(tmp_path: Path) -> None:
 
 
 def test_communicator_questions_block_ready(tmp_path: Path) -> None:
+    electrical_question = "Does the power limit during batch jobs apply to IT or to the facility?"
     review = CommunicatorReview(
         decision="needs_clarification",
-        questions=["Is 'training' continuous or with batch idle periods?"],
-        reasons=["ambiguous: training schedule"],
+        questions=["Is 'training' continuous or with batch idle periods?", electrical_question],
+        reasons=["ambiguous: training schedule", "ambiguous: electrical boundary"],
     )
     agent = RequirementsAgent(
         llm=MockRequirementsLLM(),
@@ -163,7 +164,7 @@ def test_communicator_questions_block_ready(tmp_path: Path) -> None:
     assert result.status == "needs_clarification"
     assert result.state.ready_for_programming is False
     assert result.spec is None
-    assert "training" in result.questions[0].lower()
+    assert result.questions == [electrical_question]
     history = read_history(tmp_path, "comm-block")
     assert any(event["event"] == "COMMUNICATOR_REVIEW" for event in history)
     assert not any(event["event"] == "REQUIREMENTS_READY" for event in history)
@@ -202,3 +203,84 @@ def test_communicator_skipped_when_checklist_fails(tmp_path: Path) -> None:
     assert not any(event["event"] == "COMMUNICATOR_REVIEW" for event in history)
     # Canned review unused — still available on next ready pass.
     assert agent.communicator.review("x").questions == ["Should never be asked"]
+
+
+def test_scheduling_does_not_block_multi_turn_intake(tmp_path: Path) -> None:
+    agent = _agent(tmp_path)
+    first = agent.process(FULL_BASELINE)
+    out_of_scope = RequirementsExtraction(
+        extracted_fields={"workload_model": {"job_classes": []}, "job_classes": ["training"],
+                          "workload_type": "mixed", "max_ramp_mw_per_min": None},
+        ambiguities=["What job classes should be used?"],
+        clarification_questions=["What are typical job durations?", "What daily cycle is needed?"],
+        proposed_assumptions=["Use Poisson arrivals."],
+    )
+    agent = RequirementsAgent(
+        llm=MockRequirementsLLM([out_of_scope]), run_id=first.state.run_id, runs_dir=str(tmp_path),
+        communicator=MockCommunicatorLLM([CommunicatorReview(
+            decision="needs_clarification", questions=["What are the per-job GPU shares?"]
+        )]),
+    )
+    second = agent.process("Actually, use a mixed workload.")
+    assert second.status == "ready_for_programming"
+    assert second.questions == second.state.ambiguities == second.state.assumptions == []
+    assert second.spec.workload_type == "mixed"
+    assert second.spec.workload_model is None
+    assert second.state.warnings == []
+
+
+def test_null_fields_do_not_update_values_or_provenance(tmp_path: Path) -> None:
+    agent = _agent(tmp_path)
+    first = agent.process(FULL_BASELINE)
+    updates = {name: None for name in first.state.spec.model_fields_set}
+    agent = RequirementsAgent(
+        llm=MockRequirementsLLM([RequirementsExtraction(extracted_fields=updates)]),
+        run_id=first.state.run_id, runs_dir=str(tmp_path),
+    )
+    second = agent.process("Leave those unchanged.")
+    assert second.status == "ready_for_programming"
+    assert second.spec == first.spec
+    assert second.state.field_sources == first.state.field_sources
+    assert not second.state.invalid_fields
+
+
+def test_null_required_field_still_asks_for_missing_value(tmp_path: Path) -> None:
+    agent = RequirementsAgent(
+        llm=MockRequirementsLLM([RequirementsExtraction(extracted_fields={"site_capacity_mw": None})]),
+        runs_dir=str(tmp_path),
+    )
+    result = agent.process("I'm not sure what the capacity is.")
+    assert result.status == "needs_clarification"
+    assert "site_capacity_mw" in result.state.missing_fields
+    assert not result.state.invalid_fields
+    assert "site_capacity_mw" not in result.state.field_sources
+    assert any("capacity" in q for q in result.questions)
+
+
+def test_missing_unit_is_not_buried_under_baseline_questions(tmp_path: Path) -> None:
+    unit_question = "What unit did you mean for the site capacity of 4000?"
+    agent = RequirementsAgent(
+        llm=MockRequirementsLLM([RequirementsExtraction(clarification_questions=[unit_question])]),
+        runs_dir=str(tmp_path),
+    )
+    result = agent.process("Capacity is 4000.")
+    assert result.status == "needs_clarification"
+    assert result.questions[0] == unit_question
+    assert result.state.spec.site_capacity_mw is None
+
+
+def test_optional_electrical_ambiguity_can_block_ready_spec(tmp_path: Path) -> None:
+    agent = _agent(tmp_path)
+    first = agent.process(FULL_BASELINE)
+    units = "What unit applies to the CPU power value of 0.4?"
+    agent = RequirementsAgent(
+        llm=MockRequirementsLLM([RequirementsExtraction(
+            clarification_questions=["How long is each job?", "What PUE should be used?", units,
+                                     "Does the provided PUE include cooling?"]
+        )]),
+        run_id=first.state.run_id, runs_dir=str(tmp_path),
+    )
+    result = agent.process("CPU power is 0.4.")
+    assert result.status == "needs_clarification"
+    assert result.questions == [units, "Does the provided PUE include cooling?"]
+    assert result.state.spec == first.spec

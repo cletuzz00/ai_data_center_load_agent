@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel
+
 from agents.requirements.schema import RequirementsState
 
 STATE_FILENAME = "requirements_state.json"
@@ -54,6 +56,13 @@ def state_exists(runs_dir: Path | str, run_id: str) -> bool:
     return state_path(runs_dir, run_id).is_file()
 
 
+def _json_default(value: object) -> object:
+    """Serialize nested Pydantic models (e.g. WorkloadModel) for history JSONL."""
+    if isinstance(value, BaseModel):
+        return value.model_dump(mode="json")
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
 def append_history(
     runs_dir: Path | str,
     run_id: str,
@@ -69,7 +78,7 @@ def append_history(
     }
     path = history_path(runs_dir, run_id)
     with path.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(record) + "\n")
+        handle.write(json.dumps(record, default=_json_default) + "\n")
 
 
 def read_history(runs_dir: Path | str, run_id: str) -> list[dict[str, Any]]:

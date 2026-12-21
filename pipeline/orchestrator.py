@@ -123,12 +123,14 @@ class Pipeline:
                 requirements_result=requirements_result,
             )
 
-        feasibility = self.feasibility.check(requirements_result.spec)
+        spec = requirements_result.spec
+
+        feasibility = self.feasibility.check(spec)
         if not feasibility.feasible:
             return PipelineResult(
                 status="infeasible",
                 run_id=self.run_id,
-                spec=requirements_result.spec,
+                spec=spec,
                 requirements_result=requirements_result,
                 error_reason=(
                     "FeasibilityChecker blocked programming: "

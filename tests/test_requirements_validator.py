@@ -20,7 +20,7 @@ def _state(**spec_fields: object) -> RequirementsState:
 def test_incomplete_spec_is_not_ready() -> None:
     result = evaluate_readiness(_state(site_capacity_mw=100))
     assert result.ready is False
-    assert "number_of_servers" in result.missing_fields
+    assert "number_of_nodes" in result.missing_fields
     assert result.clarification_questions
 
 
@@ -47,8 +47,8 @@ def test_complete_valid_spec_is_ready() -> None:
     result = evaluate_readiness(
         _state(
             site_capacity_mw=100,
-            number_of_servers=10_000,
-            gpus_per_server=8,
+            number_of_nodes=10_000,
+            gpus_per_node=8,
             gpu_idle_w=100,
             gpu_max_w=700,
             psu_efficiency=0.94,
@@ -68,7 +68,7 @@ def test_complete_valid_spec_is_ready() -> None:
 
 def test_questions_reference_known_values() -> None:
     result = evaluate_readiness(
-        _state(site_capacity_mw=100, number_of_servers=10_000, gpus_per_server=8)
+        _state(site_capacity_mw=100, number_of_nodes=10_000, gpus_per_node=8)
     )
     joined = " ".join(result.clarification_questions)
     assert "100" in joined

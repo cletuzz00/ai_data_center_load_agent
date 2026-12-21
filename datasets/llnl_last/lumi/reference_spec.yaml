@@ -1,0 +1,45 @@
+dataset_id: last_lumi_2023_2024
+project_name: CSC LUMI (HPE Cray EX235a)
+site_capacity_mw: 7.973
+number_of_nodes: null
+gpus_per_node: null
+gpu_model: AMD Instinct MI250X
+workload_type: mixed
+timestep_seconds: 600
+workload_tags:
+- hpc_facility
+- training
+- mixed
+peer_kind: power
+shape_only: false
+architecture:
+  facility: CSC IT Center for Science Ltd. (Finland) / EuroHPC
+  system: HPE Cray EX235a
+  partition_measured: Lumi-G GPU partition and network
+published_operation:
+  nameplate_tdp_mw: 7.973
+  provisioned_power_mw: 7.973
+  dataset_begin: '2023-11-07'
+  dataset_end: '2024-03-14'
+  sampling_seconds: 600
+  telemetry_includes:
+  - lumi_g_gpu_partition
+  - network
+train_derived:
+  mean_total_mw: 4.03591093151741
+  max_total_mw: 5.80799
+  mean_it_mw: null
+  max_it_mw: null
+  mean_auxiliary_mw: null
+  mean_pue_observed: null
+  load_factor: 0.6948894422196681
+  n_samples_train: 7783
+provenance:
+  telemetry_source: LLNL LAST Power-Provisioning Dataset (ICS'25)
+  paper_title: A Global Perspective on Supercomputer Power Provisioning
+  paper_doi: 10.1145/3721145.3734532
+  github: https://github.com/LLNL/LAST/tree/main/Power-Provisioning-Dataset
+  notes:
+  - Nameplate/provisioned power 7.973 MW from LAST paper Table 1.
+  - "Short campaign Nov 2023\u2013Mar 2024 at 10 min sampling."
+  - "Held-out evaluation only \u2014 not an always-on measured-library peer."

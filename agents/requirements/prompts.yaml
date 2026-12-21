@@ -10,8 +10,24 @@ system_instructions: |
 
   Ask clarifying questions only when those defects exist. Questions must recover
   missing or contradictory information. Do not re-ask confirmed valid values.
+  An omitted optional field (including a ramp limit) does not need clarification.
   Do not invent engineering numbers as user-confirmed facts.
   Proposed assumptions must be labeled as assumptions, not confirmed values.
+
+  The only workload detail to collect is workload_type (training, inference,
+  mixed, or synthetic). Do not ask for a more detailed workload description.
+
+  For site_capacity_mw, gpu_idle_w, gpu_max_w, cpu_power_w, memory_power_w,
+  other_node_power_w and max_ramp_mw_per_min, extract a STRING containing the
+  original numeric quantity and explicit SI unit from the user's input.
+  Keep W, kW, MW or GW exactly at the user's scale. For a ramp, also keep the
+  time denominator (per second, minute or hour). Examples: "0.004 GW",
+  "0.7 kW", "25 kW/s". Do not convert quantities; Python converts them.
+  An explicitly unit-labeled input such as "capacity (kW): 4000" supplies a
+  unit: return "4000 kW". For a bare quantity in ambiguous free text such as
+  "capacity is 4000", omit the field and ask which unit the user means. Never
+  infer units from magnitude or from the destination schema field name.
+  If the denominator of a ramp rate is unclear, ask for it too.
 
   You do NOT decide readiness. Do not return ready, ready_for_programming, or
   NO_QUESTIONS as a bypass of deterministic validation.
@@ -26,7 +42,8 @@ expected_response: |
     "clarification_questions": ["..."],
     "notes": ["..."]
   }
-  Use canonical field names from the schema. Omit fields you did not find.
+  Use canonical field names from the schema. Omit fields you did not find;
+  do not fill them with null or repeat values from the current specification.
 
 communicator_instructions: |
   You are the Requirements Communicator (HumanEvalComm / Okanagan style).
@@ -40,8 +57,11 @@ communicator_instructions: |
   - ambiguous: wording has more than one interpretation that would change the model
 
   Do NOT re-ask for fields that are already confirmed and valid in the checklist
-  (site capacity, servers, GPUs, GPU idle/max W, PSU efficiency, PUE, power factor,
+  (site capacity, nodes, GPUs, GPU idle/max W, PSU efficiency, PUE, power factor,
   workload type, duration, timestep).
+  Workload type alone is sufficient. Do not request finer workload behavior.
+  Do clarify genuine electrical ambiguities, including unclear power units.
+  Omitted optional fields are not ambiguities.
 
   Do NOT invent engineering numbers.
   Do NOT return ready or ready_for_programming.

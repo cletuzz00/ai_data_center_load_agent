@@ -88,6 +88,10 @@ def evaluate_eligibility(
         ):
             reasons.append("PROVENANCE_MISMATCH")
 
+    measured = evaluation.measured_validation
+    if measured is not None and measured.blocking and not measured.passed:
+        reasons.append("MEASURED_REALISM_MISMATCH")
+
     recorded = optimization_result.candidate_hashes.get(evaluation.candidate_id)
     if recorded is not None and recorded != evaluation.candidate_hash:
         reasons.append("PROVENANCE_MISMATCH")

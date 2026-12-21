@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 
 from agents.pcoder.policy import source_contains_prohibited
-from agents.programmer.contracts import REQUIRED_ENTRYPOINT
+from agents.programmer.contracts import REQUIRED_COLUMNS, REQUIRED_ENTRYPOINT
 
 
 class StaticCheckError(ValueError):
@@ -35,9 +35,22 @@ def check_candidate_source(source_code: str) -> list[str]:
     if prohibited is not None:
         raise StaticCheckError(prohibited)
 
-    # Soft: encourage required column string literals.
-    from agents.programmer.contracts import REQUIRED_COLUMNS
-
+    # A delegated frame has no candidate-local column literals to check.
+    builder_names = {
+        alias.asname or alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom)
+        and node.module in {"engine.electrical", "engine.electrical.agent_profile"}
+        for alias in node.names
+        if alias.name == "build_agent_profile"
+    }
+    if any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in builder_names
+        for node in ast.walk(tree)
+    ):
+        return warnings
     missing_cols = [c for c in REQUIRED_COLUMNS if c not in source_code]
     if missing_cols:
         warnings.append(

@@ -35,7 +35,7 @@ def test_e2e_simple_primary_package(tmp_path: Path) -> None:
             "auxiliary_power_mw": [2.25, 2.25],
             "gpu_utilization": [0.5, 0.5],
             "gpu_power_w": [400.0, 400.0],
-            "server_power_w": [1000.0, 1000.0],
+            "node_power_w": [1000.0, 1000.0],
             "apparent_power_mva": [94.7368, 94.7368],
             "reactive_power_mvar": [30.0, 30.0],
         }

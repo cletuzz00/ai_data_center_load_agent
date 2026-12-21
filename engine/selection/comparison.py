@@ -2,13 +2,17 @@
 
 Exact comparison order among ELIGIBLE candidates:
 
-1. Higher ElectricalValidator.score (if use_electrical_score; None sorts lowest)
-2. Fewer deterministic warnings (if prefer_lower_warning_count)
-3. Lower peak capacity utilization percent (if prefer_lower_peak_capacity_utilization)
-4. Lower peak ramp MW/min (if prefer_lower_peak_ramp)
-5. Lower execution runtime seconds (late tie-break; None sorts last)
-6. Optional Judge ordinal (only if use_judge_as_tiebreaker)
-7. Ascending candidate_id string (final stable tie-break)
+1. Lower objective target error (if prefer_lower_objective_error)
+2. Lower workload_fit_error (if prefer_lower_workload_fit_error)
+3. Higher plausibility_margin (if prefer_higher_plausibility_margin)
+4. Lower measured_best_distance (if prefer_lower_measured_distance)
+5. Higher ElectricalValidator.score (if use_electrical_score)
+6. Fewer deterministic warnings (if prefer_lower_warning_count)
+7. Lower peak capacity utilization percent (if prefer_lower_peak_capacity_utilization)
+8. Lower peak ramp MW/min (if prefer_lower_peak_ramp)
+9. Lower execution runtime seconds (late tie-break; None sorts last)
+10. Optional Judge ordinal (only if use_judge_as_tiebreaker)
+11. Ascending candidate_id string (final stable tie-break)
 
 Energy / minimum power is NEVER compared.
 Floats within tie_tolerance are treated as equal.
@@ -74,6 +78,13 @@ def build_comparison_record(
             100.0 * objective.peak_facility_power_mw / objective.site_capacity_mw
         )
 
+    workload_fit = None if metrics is None else metrics.workload_fit_error
+    plaus_margin = None if metrics is None else metrics.plausibility_margin
+    measured = evaluation.measured_validation
+    measured_distance = None if measured is None else measured.measured_best_distance
+    if measured_distance is None and measured is not None and measured.realism_score is not None:
+        measured_distance = measured.realism_score.realism_distance
+
     return CandidateComparisonRecord(
         candidate_id=evaluation.candidate_id,
         eligible=eligibility.eligible,
@@ -90,6 +101,9 @@ def build_comparison_record(
         target_error_percent=objective.target_error_percent,
         target_error_mw=objective.target_error_mw,
         objective_score=objective.objective_score,
+        workload_fit_error=workload_fit,
+        plausibility_margin=plaus_margin,
+        measured_best_distance=measured_distance,
         candidate_hash=evaluation.candidate_hash,
         iteration=evaluation.iteration,
         evaluation_id=evaluation.evaluation_id,
@@ -104,11 +118,13 @@ def build_sort_key(
 
     Order:
     1. Lower objective target error (when prefer_lower_objective_error)
-    2. Higher electrical score
-    3. Fewer warnings
-    4. Lower utilization / ramp / runtime
-    5. Optional judge
-    6. candidate_id
+    2. Lower workload fit error
+    3. Higher plausibility margin
+    4. Higher electrical score
+    5. Fewer warnings
+    6. Lower utilization / ramp / runtime
+    7. Optional judge
+    8. candidate_id
     """
     parts: list[object] = []
 
@@ -116,6 +132,24 @@ def build_sort_key(
         err = record.target_error_percent
         parts.append(
             _tie_bucket(err if err is not None else float("inf"), policy)
+        )
+
+    if policy.prefer_lower_workload_fit_error:
+        fit = record.workload_fit_error
+        parts.append(
+            _tie_bucket(fit if fit is not None else float("inf"), policy)
+        )
+
+    if policy.prefer_higher_plausibility_margin:
+        margin = record.plausibility_margin
+        parts.append(
+            _tie_bucket(-(margin if margin is not None else float("-inf")), policy)
+        )
+
+    if policy.prefer_lower_measured_distance:
+        dist = record.measured_best_distance
+        parts.append(
+            _tie_bucket(dist if dist is not None else float("inf"), policy)
         )
 
     if policy.use_electrical_score:

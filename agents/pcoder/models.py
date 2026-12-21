@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-PROMPT_VERSION = "pcoder_v1"
+PROMPT_VERSION = "pcoder_v2"
 
 PCoderStatus = Literal["generated", "generation_failed", "no_change_required"]
 SourceStrategy = Literal["baseline", "previous_candidate"]

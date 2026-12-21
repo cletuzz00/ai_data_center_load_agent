@@ -59,6 +59,7 @@ class ProgrammerAgent:
         *,
         requirements_result: RequirementsAgentResult | None = None,
         regenerate: bool = False,
+        previous_failure: dict[str, object] | None = None,
     ) -> ProgrammerResult:
         resolved_spec, spec_revision = self._resolve_ready_spec(spec, requirements_result)
         generation_id = next_generation_id(self.runs_dir, self.run_id)
@@ -69,11 +70,18 @@ class ProgrammerAgent:
             self.runs_dir,
             self.run_id,
             EVENT_PROGRAMMER_STARTED,
-            {"generation_id": generation_id, "spec_hash": digest},
+            {
+                "generation_id": generation_id,
+                "spec_hash": digest,
+            },
             spec_revision,
         )
 
-        prompt = build_programmer_prompt(resolved_spec, previous_metadata=previous)
+        prompt = build_programmer_prompt(
+            resolved_spec,
+            previous_metadata=previous,
+            previous_failure=previous_failure,
+        )
         append_history(
             self.runs_dir,
             self.run_id,
@@ -109,7 +117,7 @@ class ProgrammerAgent:
             / generation_id
             / "baseline.py"
         )
-        metadata = {
+        metadata: dict[str, object] = {
             "spec_revision": spec_revision,
             "spec_hash": digest,
             "prompt_version": PROMPT_VERSION,
@@ -118,6 +126,7 @@ class ProgrammerAgent:
             "generated_at": utc_now(),
             "output_file": output_file,
             "regenerate": regenerate,
+            "repair_of_failed_run": previous_failure is not None,
         }
         result = ProgrammerResult(
             run_id=self.run_id,

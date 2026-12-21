@@ -57,6 +57,9 @@ def build_pcoder_prompt(
     prompt_version: str = PROMPT_VERSION,
     templates: dict[str, str] | None = None,
     max_source_chars: int = DEFAULT_MAX_SOURCE_CHARS,
+    force_mutation: bool = False,
+    variant_mode: bool = False,
+    attempt_history: list[dict] | None = None,
 ) -> str:
     prompts = templates or load_prompt_templates()
     source_text, truncated = _truncate(source_candidate, max_source_chars)
@@ -132,4 +135,28 @@ def build_pcoder_prompt(
         + ", ".join(REQUIRED_COLUMNS),
         "### EXPECTED STRUCTURED RESPONSE\n" + prompts["expected_response"].strip(),
     ]
+    if attempt_history:
+        sections.insert(
+            3,
+            "### ATTEMPT HISTORY\n"
+            "Prior candidates already tried. Do not repeat the same approach.\n"
+            + json.dumps(attempt_history, sort_keys=True, indent=2),
+        )
+    if variant_mode:
+        sections.insert(
+            3,
+            "### VARIANT MODE\n"
+            "A valid candidate already exists. Produce a DIFFERENT valid workload "
+            "realisation (change the utilization dynamics) while preserving the "
+            "specified seed, trusted profile builder, and public interface. "
+            "The load profile must not be identical to a prior valid profile.",
+        )
+    elif force_mutation:
+        sections.insert(
+            3,
+            "### FORCE MUTATION\n"
+            "Previous candidate was a duplicate. You MUST change the generative "
+            "workload process (e.g. utilization dynamics) so the output hash "
+            "differs while preserving the specified seed and trusted profile builder.",
+        )
     return "\n\n".join(sections)

@@ -70,22 +70,22 @@ def resolve_cooling_fraction(spec: DataCenterSpec) -> float:
     return value
 
 
-def server_accessory_w(
+def node_accessory_w(
     spec: DataCenterSpec,
     config: ValidationToleranceConfig,
 ) -> tuple[float, float, float]:
-    if config.null_server_power_defaults_to_zero:
+    if config.null_node_power_defaults_to_zero:
         cpu = float(spec.cpu_power_w) if spec.cpu_power_w is not None else 0.0
         mem = float(spec.memory_power_w) if spec.memory_power_w is not None else 0.0
-        other = float(spec.other_server_power_w) if spec.other_server_power_w is not None else 0.0
+        other = float(spec.other_node_power_w) if spec.other_node_power_w is not None else 0.0
         return cpu, mem, other
     if (
         spec.cpu_power_w is None
         or spec.memory_power_w is None
-        or spec.other_server_power_w is None
+        or spec.other_node_power_w is None
     ):
-        raise ValueError("server accessory power fields are required when defaults disabled")
-    return float(spec.cpu_power_w), float(spec.memory_power_w), float(spec.other_server_power_w)
+        raise ValueError("node accessory power fields are required when defaults disabled")
+    return float(spec.cpu_power_w), float(spec.memory_power_w), float(spec.other_node_power_w)
 
 
 def expected_sample_count(spec: DataCenterSpec) -> int:

@@ -1,0 +1,48 @@
+dataset_id: last_cori_2022_2023
+project_name: NERSC Cori (Cray XC40)
+site_capacity_mw: 5.7
+number_of_nodes: null
+gpus_per_node: null
+gpu_model: null
+workload_type: mixed
+timestep_seconds: 30
+workload_tags:
+- hpc_facility
+- training
+- mixed
+peer_kind: power
+shape_only: false
+architecture:
+  facility: NERSC / LBNL
+  system: Cray XC40
+  knl_nodes: 9688
+  haswell_nodes: 2388
+published_operation:
+  nameplate_tdp_mw: 5.7
+  provisioned_power_mw: 5.7
+  dataset_begin: '2022-06-01'
+  dataset_end: '2023-05-31'
+  sampling_seconds: 30
+  typical_load_fraction_of_tdp: 0.68
+  telemetry_includes:
+  - compute_cabinets
+  - io_service_nodes
+  - cooling_units
+train_derived:
+  mean_total_mw: 3.3876200950232755
+  max_total_mw: 4.054
+  mean_it_mw: null
+  max_it_mw: null
+  mean_auxiliary_mw: null
+  mean_pue_observed: null
+  load_factor: 0.8356240984270537
+  n_samples_train: 520925
+provenance:
+  telemetry_source: LLNL LAST Power-Provisioning Dataset (ICS'25)
+  paper_title: A Global Perspective on Supercomputer Power Provisioning
+  paper_doi: 10.1145/3721145.3734532
+  github: https://github.com/LLNL/LAST/tree/main/Power-Provisioning-Dataset
+  notes:
+  - Nameplate/provisioned power 5.7 MW from LAST paper Table 1.
+  - Final production year campaign; revenue-grade meters every 30 s.
+  - "Held-out evaluation only \u2014 not an always-on measured-library peer."

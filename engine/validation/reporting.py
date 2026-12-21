@@ -51,6 +51,7 @@ def render_validation_report(result: ElectricalValidationResult) -> str:
             f"Average observed PUE: {_fmt(m.average_pue_observed)}",
             f"Peak reactive power: {_fmt(m.peak_reactive_power_mvar)} MVAR",
             f"Peak ramp: {_fmt(m.peak_ramp_mw_per_min)} MW/min",
+            f"95th percentile absolute ramp: {_fmt(m.p95_abs_ramp_mw_per_min)} MW/min",
             f"Total energy: {_fmt(m.total_energy_mwh)} MWh",
             f"Samples: {m.number_of_samples}",
             f"Observed timestep: {_fmt(m.timestep_seconds_observed)} s",

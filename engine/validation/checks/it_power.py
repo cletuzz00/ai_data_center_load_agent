@@ -18,15 +18,15 @@ def validate_it_power(
     spec: DataCenterSpec,
     config: ValidationToleranceConfig,
 ) -> CheckResult:
-    if "server_power_w" not in frame.columns:
-        # Primary profile still has it_power_mw; equation check needs server watts.
+    if "node_power_w" not in frame.columns:
+        # Primary profile still has it_power_mw; equation check needs node watts.
         return CheckResult(check_name="it_power", passed=True, skipped=True)
 
     violations = []
-    server_w = as_float64(frame["server_power_w"])
+    node_w = as_float64(frame["node_power_w"])
     it_mw = as_float64(frame["it_power_mw"])
-    n_servers = int(spec.number_of_servers)
-    expected = n_servers * server_w / WATTS_PER_MW
+    n_nodes = int(spec.number_of_nodes)
+    expected = n_nodes * node_w / WATTS_PER_MW
     stats = safe_stats(it_mw)
     metrics = {
         "peak_it_power_mw": stats["peak"],
@@ -57,7 +57,7 @@ def validate_it_power(
                 code="IT_POWER_MISMATCH",
                 category="it_load",
                 severity="error",
-                message="it_power_mw does not match number_of_servers * server_power_w / 1e6",
+                message="it_power_mw does not match number_of_nodes * node_power_w / 1e6",
                 observed_value=float(it_mw[mismatch]),
                 expected_value=float(expected[mismatch]),
                 timestamp=float(as_float64(frame["time_seconds"])[mismatch]),

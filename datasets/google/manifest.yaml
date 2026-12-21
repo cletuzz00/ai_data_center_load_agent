@@ -1,0 +1,27 @@
+dataset_id: google_cella_pdu10
+source_csv: datasets/google/cella_pdu10.csv
+source_sha256: null
+format: google_util_v1
+timestep_seconds: 300
+timezone_note: Trace-relative clock reconstructed as 300 s steps from median microsecond deltas
+units:
+  power: utilization_fraction_0_to_1_as_total_power_mw_proxy
+notes:
+  - measured_power_util stored as total_power_mw for shape scoring only.
+  - Absolute MW comparisons must be excluded (shape_only).
+  - Rows with bad_measurement_data=true are dropped.
+  - True calendar span ~2019-05-01 PT for ~1 month (docs); loader uses synthetic 2009-01-01 origin for splits.
+  - Parent release has 10 cells / 57 PDUs; only cella_pdu10 registered. production_power_util unused.
+  - Docs PDF datasets/google/power_trace_documentation.pdf (CC-BY); see reference_spec.yaml.
+split:
+  strategy: chronological
+  # Relative to loader synthetic origin (2009-01-01), not calendar 2019.
+  train_end_exclusive: "2009-01-20T00:00:00"
+  train_role: train
+  holdout_role: holdout
+feature_version: measured_features_v1
+site_capacity_mw: null
+reference_pue: null
+workload_tags: [cloud_pdu_util, inference, mixed]
+peer_kind: shape
+shape_only: true

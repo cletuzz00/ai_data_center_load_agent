@@ -16,9 +16,59 @@ class _OpenModel(BaseModel):
 
 
 WorkloadType = Literal["training", "inference", "mixed", "synthetic"]
+ArrivalPattern = Literal["poisson", "batch", "periodic", "steady", "burst"]
 AssumptionStatus = Literal["proposed", "accepted", "rejected"]
 AgentStatus = Literal["needs_clarification", "ready_for_programming"]
 CommunicatorDecision = Literal["no_questions", "needs_clarification"]
+
+
+class JobClass(_StrictModel):
+    """One class of jobs in a structured workload description."""
+
+    name: str
+    # Fraction of GPUs this class occupies when running, in (0, 1].
+    gpu_share: float
+    # Typical GPU utilization while a job of this class is running, in [0, 1].
+    utilization_while_running: float
+    # Mean job duration in seconds.
+    mean_duration_seconds: float
+    arrival_pattern: ArrivalPattern = "poisson"
+    # Optional jobs per hour; used for poisson/burst arrival intensity.
+    arrival_rate_per_hour: float | None = None
+
+    @field_validator("gpu_share", "utilization_while_running")
+    @classmethod
+    def _unit_interval(cls, value: float) -> float:
+        if value < 0.0 or value > 1.0:
+            raise ValueError("must be in [0, 1]")
+        return value
+
+
+class DailyCycle(_StrictModel):
+    """Optional diurnal modulation of arrival intensity."""
+
+    peak_hour_local: int = 14
+    peak_multiplier: float = 1.0
+    trough_multiplier: float = 1.0
+
+
+class WorkloadModel(_StrictModel):
+    """Optional scheduling description for persisted specs and programmatic callers.
+
+    When absent, generators fall back to the coarse workload_type enum.
+    """
+
+    job_classes: list[JobClass] = Field(default_factory=list)
+    idle_floor_utilization: float = 0.0
+    daily_cycle: DailyCycle | None = None
+    notes: list[str] = Field(default_factory=list)
+
+    @field_validator("idle_floor_utilization")
+    @classmethod
+    def _idle_bounds(cls, value: float) -> float:
+        if not (0.0 <= value <= 1.0):
+            raise ValueError("idle_floor_utilization must be in [0, 1]")
+        return value
 
 
 class DataCenterSpec(_StrictModel):
@@ -26,19 +76,20 @@ class DataCenterSpec(_StrictModel):
 
     project_name: str | None = None
     site_capacity_mw: float | None = None
-    number_of_servers: int | None = None
-    gpus_per_server: int | None = None
+    number_of_nodes: int | None = None
+    gpus_per_node: int | None = None
     gpu_model: str | None = None
     gpu_idle_w: float | None = None
     gpu_max_w: float | None = None
     cpu_power_w: float | None = None
     memory_power_w: float | None = None
-    other_server_power_w: float | None = None
+    other_node_power_w: float | None = None
     psu_efficiency: float | None = None
     pue: float | None = None
     power_factor: float | None = None
     cooling_fraction_of_overhead: float | None = None
     workload_type: WorkloadType | None = None
+    workload_model: WorkloadModel | None = None
     duration_hours: float | None = None
     timestep_seconds: int | None = None
     max_ramp_mw_per_min: float | None = None
@@ -64,8 +115,8 @@ SPEC_FIELD_NAMES = tuple(DataCenterSpec.model_fields.keys())
 
 SPEC_INT_FIELDS = frozenset(
     {
-        "number_of_servers",
-        "gpus_per_server",
+        "number_of_nodes",
+        "gpus_per_node",
         "timestep_seconds",
         "random_seed",
     }
@@ -77,7 +128,7 @@ SPEC_FLOAT_FIELDS = frozenset(
         "gpu_max_w",
         "cpu_power_w",
         "memory_power_w",
-        "other_server_power_w",
+        "other_node_power_w",
         "psu_efficiency",
         "pue",
         "power_factor",

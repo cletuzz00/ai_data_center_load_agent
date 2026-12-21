@@ -60,6 +60,61 @@ def test_complete_parses_chat_content(monkeypatch: pytest.MonkeyPatch) -> None:
     assert body["response_format"] == {"type": "json_object"}
 
 
+def test_default_sampling_is_deterministic_without_seed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("shared.llm.client._import_httpx", lambda: _FakeHttpx)
+    client = OpenAICompatClient(model="qwen-test", base_url="http://127.0.0.1:11434/v1")
+    client.complete("hello")
+    body = _FakeClient.last["json"]
+    assert isinstance(body, dict)
+    assert body["temperature"] == 0
+    assert "seed" not in body
+
+
+def test_temperature_and_seed_vary_per_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("shared.llm.client._import_httpx", lambda: _FakeHttpx)
+    client = OpenAICompatClient(
+        model="qwen-test",
+        base_url="http://127.0.0.1:11434/v1",
+        temperature=0.7,
+        seed=100,
+    )
+    seeds = []
+    for _ in range(3):
+        client.complete("hello")
+        body = _FakeClient.last["json"]
+        assert isinstance(body, dict)
+        assert body["temperature"] == 0.7
+        seeds.append(body["seed"])
+    # Same base seed, different call index: retries are not identical samples.
+    assert seeds == [100, 101, 102]
+
+
+def test_from_config_carries_sampling(tmp_path) -> None:
+    from shared.llm.config import load_role_config
+
+    path = tmp_path / "models.yaml"
+    path.write_text(
+        "pcoder:\n  provider: openai_compat\n  model: m\n  temperature: 0.6\n  seed: 7\n"
+        "judge:\n  provider: openai_compat\n  model: m\n",
+        encoding="utf-8",
+    )
+    pcoder = OpenAICompatClient.from_config(load_role_config("pcoder", path))
+    judge = OpenAICompatClient.from_config(load_role_config("judge", path))
+    assert (pcoder.temperature, pcoder.seed) == (0.6, 7)
+    assert (judge.temperature, judge.seed) == (0.0, None)
+
+
+def test_repo_models_yaml_varies_only_code_writing_roles() -> None:
+    from shared.llm.config import load_role_config
+
+    for role in ("programmer", "designer", "pcoder"):
+        assert load_role_config(role).temperature > 0, role
+    for role in ("requirements", "judge", "analyzer", "summarizer"):
+        assert load_role_config(role).temperature == 0, role
+
+
 def test_complete_sends_bearer_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("shared.llm.client._import_httpx", lambda: _FakeHttpx)
     monkeypatch.setenv("QWEN_API_KEY", "secret-test-key")

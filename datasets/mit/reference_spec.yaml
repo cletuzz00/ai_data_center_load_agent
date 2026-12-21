@@ -1,0 +1,42 @@
+dataset_id: mit_supercloud_week
+project_name: MIT Supercloud TX-Gaia (one-week facility power extract)
+site_capacity_mw: 0.3
+number_of_nodes: 704
+gpus_per_node: null
+gpu_model: NVIDIA V100
+pue: null
+workload_type: mixed
+timestep_seconds: 1
+workload_tags: [campus_cluster, mixed, inference]
+peer_kind: power
+shape_only: false
+architecture:
+  system_name: TX-Gaia
+  gpu_partition_nodes: 224
+  gpus_per_gpu_node: 2
+  gpu_memory_gb: 32
+  cpu_partition_nodes: 480
+  cpu_per_cpu_node: "2× Intel Xeon Platinum 8260 (24-core)"
+  facility: HPE EcoPOD 240a
+  racks: 44
+published_operation:
+  paper_dataset_span: ">8 months (ongoing multi-modal logs)"
+  extract_used_here: 1_week_data.csv (~7 days facility total power @ 1 Hz)
+  observed_peak_mw_approx: 0.275
+  site_capacity_mw_assumption: 0.3
+  pue_available_in_full_dataset: true
+  other_modalities_not_in_extract:
+    - Slurm job logs
+    - GPU SM util / power @ 100 ms
+    - CPU time series @ 10 s
+    - node metrics @ 5 min
+    - EcoPOD environmental + PUE sensors
+provenance:
+  telemetry_source: MIT Supercloud Dataset (HPEC 2021)
+  paper_pdf: datasets/mit/The_MIT_Supercloud_Dataset.pdf
+  project_url: https://dcc.mit.edu
+  notes:
+    - Pipeline peer is facility total power_draw_W only (W→MW); no IT/cooling split in this CSV.
+    - Full paper dataset is multi-modal and longer; this extract is a one-week power slice.
+    - EcoPOD physical monitoring includes current PUE, but PUE is not present in 1_week_data.csv (reference_pue left null).
+    - Capacity class ~0.3 MW from observed peaks ~0.275 MW.

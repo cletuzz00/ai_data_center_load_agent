@@ -1,0 +1,7 @@
+# Outer repair-loop policy for EndToEndRunner (never-fail until budget).
+max_pipeline_restarts: 10
+wall_clock_seconds: 7200
+programmer_retries: 5
+max_design_attempts: 10
+# When measured validation is enabled, keep searching past the first hard-gate pass.
+stop_when_valid_with_measured: false

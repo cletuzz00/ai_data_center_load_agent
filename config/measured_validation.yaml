@@ -1,0 +1,17 @@
+# Deterministic measured-realism thresholds (no LLM).
+# Used when --measured-dataset / --measured-manifest enable validation mode.
+max_realism_distance: 1.5
+min_pearson_correlation: 0.0
+max_normalized_rmse: 1.0
+# Absolute MW components gate only when |log(site_capacity / reference_capacity)|
+# is within this multiplicative ratio (default: within 2x of Frontier ~29 MW).
+absolute_mw_capacity_ratio: 2.0
+enable_absolute_mw_gate: true
+blocking: true
+window_seed: 0
+max_excerpt_points: 50
+reference_capacity_mw: 29.0
+reference_pue: 1.05
+max_pue_delta_for_comparable: 0.15
+# Need enough resampled points for correlation to mean anything.
+min_scored_samples_for_gate: 12

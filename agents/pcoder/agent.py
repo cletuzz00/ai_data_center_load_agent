@@ -61,6 +61,7 @@ class PCoderAgent:
         self.provider = provider or cfg.provider
         self.model_name = model_name or cfg.model
         self.max_source_chars = max_source_chars
+        self.force_mutation: bool = False
 
     def generate_improved_code(
         self,
@@ -73,6 +74,9 @@ class PCoderAgent:
         source_strategy: SourceStrategy = "baseline",
         programmer_generation_id: str | None = None,
         analysis_source_candidate_id: str | None = None,
+        force_mutation: bool = False,
+        variant_mode: bool = False,
+        attempt_history: list[dict] | None = None,
     ) -> PCoderResult:
         generation_id = f"pcoder_{uuid4().hex[:12]}"
         now = utc_now()
@@ -131,7 +135,13 @@ class PCoderAgent:
             )
             return result
 
-        if analysis.recommended_next_action == "no_change_needed":
+        mutate = force_mutation or self.force_mutation
+        # Variant / force-mutation must still call the LLM even when Analyzer says
+        # the current profile needs no repair (collect distinct valid candidates).
+        if (
+            analysis.recommended_next_action == "no_change_needed"
+            and not (variant_mode or mutate)
+        ):
             return PCoderResult(
                 run_id=self.run_id,
                 candidate_id="none",
@@ -187,7 +197,11 @@ class PCoderAgent:
             source_candidate,
             analysis_for_prompt,
             max_source_chars=self.max_source_chars,
+            force_mutation=mutate,
+            variant_mode=variant_mode,
+            attempt_history=attempt_history,
         )
+        self.force_mutation = False
         p_hash = prompt_hash(prompt)
         append_history(
             self.runs_dir,
@@ -279,55 +293,78 @@ class PCoderAgent:
 
         candidate_id = next_candidate_id(self.runs_dir, self.run_id)
         cand_hash = sha256_text(generation.source_code)
-        changes = _map_implemented_changes(
-            generation.implemented_actions,
-            analysis.improvement_actions,
-        )
-        preserved = list(generation.preserved_constraints) or [
-            c.description for c in analysis.constraints_to_preserve
-        ]
-
-        result = PCoderResult(
-            run_id=self.run_id,
-            candidate_id=candidate_id,
-            generation_id=generation_id,
-            status="generated",
-            source_candidate_id=source_candidate_id,
-            source_candidate_hash=source_hash,
-            candidate_hash=cand_hash,
-            spec_hash=digest,
-            analysis_id=analysis.analysis_id,
-            source_code=generation.source_code,
-            changes=changes,
-            preserved_constraints=preserved,
-            warnings=warnings,
-            model_provider=self.provider,
-            model_name=self.model_name,
-            prompt_version=PROMPT_VERSION,
-            prompt_hash=p_hash,
-            generation_attempt=1,
-            source_strategy=source_strategy,
-            created_at=now,
-        )
-        directory = write_candidate_artifacts(
-            self.runs_dir,
-            result,
-            source_before=source_candidate,
-            prompt=prompt,
-        )
-        result = result.model_copy(
-            update={
-                "output_file": str(directory / CANDIDATE_FILENAME),
-                "diff_path": str(directory / DIFF_FILENAME),
-            }
-        )
-        # Re-write result JSON with output paths.
-        write_candidate_artifacts(
-            self.runs_dir,
-            result,
-            source_before=source_candidate,
-            prompt=prompt,
-        )
+        # Post-LLM mapping/packaging must not crash the optimization loop:
+        # turn schema/validation errors into a soft generation_failed so retries continue.
+        try:
+            changes = _map_implemented_changes(
+                generation.implemented_actions,
+                analysis.improvement_actions,
+            )
+            preserved = list(generation.preserved_constraints) or [
+                c.description for c in analysis.constraints_to_preserve
+            ]
+            result = PCoderResult(
+                run_id=self.run_id,
+                candidate_id=candidate_id,
+                generation_id=generation_id,
+                status="generated",
+                source_candidate_id=source_candidate_id,
+                source_candidate_hash=source_hash,
+                candidate_hash=cand_hash,
+                spec_hash=digest,
+                analysis_id=analysis.analysis_id,
+                source_code=generation.source_code,
+                changes=changes,
+                preserved_constraints=preserved,
+                warnings=warnings,
+                model_provider=self.provider,
+                model_name=self.model_name,
+                prompt_version=PROMPT_VERSION,
+                prompt_hash=p_hash,
+                generation_attempt=1,
+                source_strategy=source_strategy,
+                created_at=now,
+            )
+            directory = write_candidate_artifacts(
+                self.runs_dir,
+                result,
+                source_before=source_candidate,
+                prompt=prompt,
+            )
+            result = result.model_copy(
+                update={
+                    "output_file": str(directory / CANDIDATE_FILENAME),
+                    "diff_path": str(directory / DIFF_FILENAME),
+                }
+            )
+            # Re-write result JSON with output paths.
+            write_candidate_artifacts(
+                self.runs_dir,
+                result,
+                source_before=source_candidate,
+                prompt=prompt,
+            )
+        except Exception as exc:  # noqa: BLE001 — keep opt loop alive
+            result = self._failed(
+                generation_id=generation_id,
+                digest=digest,
+                analysis=analysis,
+                source_candidate_id=source_candidate_id,
+                source_hash=source_hash,
+                source_strategy=source_strategy,
+                reason=f"post-generation mapping error: {exc}",
+                created_at=now,
+                prompt_hash=p_hash,
+                warnings=warnings,
+            )
+            append_history(
+                self.runs_dir,
+                self.run_id,
+                EVENT_PCODER_FAILED,
+                {"generation_id": generation_id, "reason": str(exc)},
+                revision_number=0,
+            )
+            return result
         append_history(
             self.runs_dir,
             self.run_id,
@@ -451,11 +488,14 @@ def _map_implemented_changes(
                 )
             )
             continue
+        locations = (
+            [action.target_location] if action.target_location else []
+        )
         changes.append(
             ImplementedChange(
                 action_id=action.id,
                 description=action.description,
-                affected_locations=[action.target_location],
+                affected_locations=locations,
                 rationale=action.rationale,
                 expected_effect=action.expected_effect,
             )

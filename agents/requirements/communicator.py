@@ -10,6 +10,43 @@ from agents.requirements.schema import CommunicatorReview
 
 _NO_QUESTIONS = re.compile(r"^\s*NO_QUESTIONS\s*$", re.IGNORECASE)
 
+# Free-form LLM questions can still stray beyond the coarse workload type.
+# Distinguish workload timing from simulation timing and electrical limits.
+_SCHEDULE_DETAILS = re.compile(
+    r"\b(?:jobs?|schedul\w*|(?:inter)?arriv(?:als?|es?|ing)|batch(?:es)?|burst(?:s|y)?|"
+    r"poisson|queues?|concurrency|diurnal|daily cycles?|duty cycles?|"
+    r"idle (?:floor|periods?|intervals?)|workload model|utili[sz]ation|gpu (?:shares?|occupancy)|"
+    r"peak hours?|time of day|workload (?:mix|split|pattern|distribution)|"
+    r"(?:mix|split|ratio|proportion|share) (?:of |between )?(?:training|inference)|"
+    r"\d+(?:\s*/\s*\d+|\s*%)\s*(?:training|inference)|"
+    r"(?:training|inference)[/ ](?:inference|training) (?:mix|split|ratio)|"
+    r"(?:continuous(?:ly)?|periodic(?:ally)?) (?:or|workload))\b",
+    re.IGNORECASE,
+)
+_ELECTRICAL_OR_BASELINE = re.compile(
+    r"\b(?:power|watts?|[kmg]?w|capacity|electrical|ramp|pue|psu|efficiency|"
+    r"cooling|auxiliary|overhead|voltage|ups|(?:number of|how many) nodes|gpus? per node|"
+    r"workload type|timestep|time step|sampling (?:rate|interval)|"
+    r"simulation (?:duration|length|period|horizon)|duration of the simulation)\b",
+    re.IGNORECASE,
+)
+
+
+def scheduling_only(text: str) -> bool:
+    """Keep mixed questions when they also raise an in-scope electrical issue."""
+    words = text.replace("_", " ").replace("-", " ")
+    # A restatement of the site's known MW must not turn a question purely
+    # about arrivals into an apparent electrical ambiguity.
+    words = re.sub(r"^You specified\b.*?\.\s+", "", words, flags=re.IGNORECASE)
+    focus = re.sub(r"^(?:For|Given|With)\b[^?]+?,\s*", "", words, flags=re.IGNORECASE)
+    if _SCHEDULE_DETAILS.search(focus):
+        words = focus
+    return bool(_SCHEDULE_DETAILS.search(words) and not _ELECTRICAL_OR_BASELINE.search(words))
+
+
+def in_scope_text(items: list[str]) -> list[str]:
+    return [text for text in items if text.strip() and not scheduling_only(text)]
+
 
 class CommunicatorLLM(Protocol):
     def review(self, prompt: str) -> CommunicatorReview:

@@ -21,16 +21,16 @@ def test_spec_rejects_unknown_fields() -> None:
 
 
 def test_spec_accepts_partial_typed_values() -> None:
-    spec = DataCenterSpec(site_capacity_mw=100, number_of_servers=10_000)
+    spec = DataCenterSpec(site_capacity_mw=100, number_of_nodes=10_000)
     assert spec.site_capacity_mw == 100
-    assert spec.gpus_per_server is None
+    assert spec.gpus_per_node is None
 
 
 def test_baseline_policy_is_centralized() -> None:
     expected = {
         "site_capacity_mw",
-        "number_of_servers",
-        "gpus_per_server",
+        "number_of_nodes",
+        "gpus_per_node",
         "gpu_idle_w",
         "gpu_max_w",
         "psu_efficiency",

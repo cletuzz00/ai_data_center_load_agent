@@ -20,8 +20,8 @@ ABSOLUTE_TOLERANCE_W = 1e-6
 
 ELECTRICAL_LOAD_COLUMNS = (
     "p_gpu_w",
-    "p_server_internal_w",
-    "p_server_input_w",
+    "p_node_internal_w",
+    "p_node_input_w",
     "p_it_w",
     "p_facility_w",
     "s_facility_va",

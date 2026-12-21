@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from math import isfinite
 from typing import Any
 
+from agents.requirements.communicator import in_scope_text, scheduling_only
 from agents.requirements.schema import (
     SPEC_FIELD_NAMES,
     SPEC_FLOAT_FIELDS,
@@ -15,6 +17,7 @@ from agents.requirements.schema import (
     DataCenterSpec,
     RequirementsExtraction,
     RequirementsState,
+    WorkloadModel,
 )
 
 
@@ -40,13 +43,20 @@ def merge_extraction(
 
     for raw_name, raw_value in extraction.extracted_fields.items():
         name = str(raw_name)
-        if name in {"ready", "ready_for_programming"}:
+        # A null is absence of evidence, not a correction or an invalid value.
+        # Structured workload models may already exist in persisted/programmatic
+        # specs; conversational updates must neither create nor overwrite them.
+        if raw_value is None or name in {"ready", "ready_for_programming", "workload_model"}:
             continue
         if name not in SPEC_FIELD_NAMES:
-            warnings.append(f"ignored unknown extracted field '{name}'")
+            if not scheduling_only(name):
+                warnings.append(f"ignored unknown extracted field '{name}'")
             continue
         try:
             coerced = coerce_spec_value(name, raw_value)
+            # Validate this update on its own: a bad optional fraction should
+            # request clarification, not invalidate the entire accumulated spec.
+            DataCenterSpec.model_validate({name: coerced})
         except (TypeError, ValueError):
             type_invalid.append(name)
             continue
@@ -57,7 +67,7 @@ def merge_extraction(
             changes[name] = {"old": previous, "new": coerced}
 
     assumptions = list(state.assumptions)
-    for item in extraction.proposed_assumptions:
+    for item in in_scope_text(extraction.proposed_assumptions):
         assumptions.append(
             Assumption(
                 field="unspecified",
@@ -67,7 +77,7 @@ def merge_extraction(
             )
         )
 
-    for note in extraction.possible_conflicts:
+    for note in in_scope_text(extraction.possible_conflicts):
         warnings.append(f"possible conflict noted: {note}")
 
     updated = state.model_copy(
@@ -75,7 +85,7 @@ def merge_extraction(
             "spec": DataCenterSpec.model_validate(spec_data),
             "field_sources": sources,
             "assumptions": assumptions,
-            "ambiguities": list(extraction.ambiguities),
+            "ambiguities": in_scope_text(extraction.ambiguities),
         }
     )
     return MergeResult(
@@ -88,13 +98,23 @@ def merge_extraction(
 
 def coerce_spec_value(name: str, value: Any) -> Any:
     """Coerce an extracted value to the spec field type. Raises on failure."""
+    from agents.requirements.units import QUANTITY_FIELDS, normalize_power_quantity
+
     if value is None:
         raise ValueError("null values are not merged")
+    if name in QUANTITY_FIELDS:
+        return normalize_power_quantity(name, value)
     if name == "workload_type":
         text = str(value).strip().lower()
         if text not in WORKLOAD_TYPES:
             raise ValueError(f"invalid workload_type: {value}")
         return text
+    if name == "workload_model":
+        if isinstance(value, WorkloadModel):
+            return value
+        if isinstance(value, dict):
+            return WorkloadModel.model_validate(value)
+        raise TypeError(f"cannot coerce {value!r} to WorkloadModel")
     if name in SPEC_STR_FIELDS:
         text = str(value).strip()
         if not text:
@@ -114,9 +134,10 @@ def coerce_spec_value(name: str, value: Any) -> Any:
     if name in SPEC_FLOAT_FIELDS:
         if isinstance(value, bool):
             raise TypeError("boolean is not a float field")
-        if isinstance(value, (int, float)):
-            return float(value)
-        if isinstance(value, str):
-            return float(value.replace(",", "").strip())
-        raise TypeError(f"cannot coerce {value!r} to float")
+        if not isinstance(value, (int, float, str)):
+            raise TypeError(f"cannot coerce {value!r} to float")
+        number = float(value.replace(",", "") if isinstance(value, str) else value)
+        if not isfinite(number):
+            raise ValueError(f"{name} must be finite")
+        return number
     raise ValueError(f"unsupported field: {name}")

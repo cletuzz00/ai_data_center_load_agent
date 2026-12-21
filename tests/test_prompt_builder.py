@@ -23,7 +23,7 @@ def test_prompt_contains_required_sections() -> None:
         DataCenterSpec,
         state,
         readiness,
-        "Use 10,000 servers.",
+        "Use 10,000 nodes.",
     )
     for section in (
         "### CURRENT CANONICAL SPECIFICATION",
@@ -35,11 +35,15 @@ def test_prompt_contains_required_sections() -> None:
         "### AMBIGUITIES (ambiguous)",
         "### LATEST USER MESSAGE",
         "### EXPECTED STRUCTURED RESPONSE",
-        "Use 10,000 servers.",
+        "Use 10,000 nodes.",
         "site_capacity_mw",
     ):
         assert section in prompt
     assert "do NOT decide readiness" in prompt.lower() or "do not decide readiness" in prompt.lower()
+    assert "original numeric quantity and explicit SI unit" in prompt
+    assert "Do not convert quantities" in prompt
+    assert "bare quantity in ambiguous free text" in prompt
+    assert "workload_model" not in prompt
 
 
 def test_parse_extraction_drops_ready_flag() -> None:
@@ -59,8 +63,8 @@ def test_communicator_prompt_contains_sections() -> None:
         original_user_request="Build a 100 MW training load model.",
         spec=DataCenterSpec(
             site_capacity_mw=100,
-            number_of_servers=10_000,
-            gpus_per_server=8,
+            number_of_nodes=10_000,
+            gpus_per_node=8,
             gpu_idle_w=100,
             gpu_max_w=700,
             psu_efficiency=0.94,

@@ -17,6 +17,21 @@ _JSON_LOAD_SPEC = re.compile(
     r"json\.loads?\s*\([^)]*spec\.json|json\.loads?\s*\(\s*SPEC",
     re.IGNORECASE,
 )
+# Cwd-relative paths break under CodeExecutor (cwd = workspace/, tests in tests/).
+_PARENT_BASELINE = re.compile(r"""['"]\.\./baseline\.py['"]""")
+_BARE_BASELINE_OPEN = re.compile(
+    r"""(?:open|Path)\s*\(\s*['"]baseline\.py['"]"""
+)
+# Exact float64 equality on time_seconds rejects valid int64 axes.
+_BRITTLE_TIME_DTYPE = re.compile(
+    r"(?:"
+    r"profile\.dtypes\[\s*[\"']time_seconds[\"']\s*\]"
+    r"|"
+    r"profile\[\s*[\"']time_seconds[\"']\s*\]\.dtype"
+    r")"
+    r"\s*==\s*"
+    r"(?:np\.float64|numpy\.float64|float64|float)\b"
+)
 
 
 def validate_suite_contract(files: list[GeneratedTestFile]) -> list[str]:
@@ -59,6 +74,19 @@ def validate_suite_contract(files: list[GeneratedTestFile]) -> list[str]:
                     f"{path}: load spec.json into DataCenterSpec via "
                     "model_validate_json/model_validate; do not pass a raw dict"
                 )
+        if _PARENT_BASELINE.search(content) or _BARE_BASELINE_OPEN.search(content):
+            errors.append(
+                f"{path}: do not use cwd-relative '../baseline.py' or "
+                "open/Path('baseline.py'); use "
+                "Path(__file__).resolve().parents[1] / 'baseline.py' "
+                "or the baseline_module / generate_load_profile fixtures"
+            )
+        if _BRITTLE_TIME_DTYPE.search(content):
+            errors.append(
+                f"{path}: do not assert time_seconds dtype == float64; "
+                "use np.issubdtype(profile['time_seconds'].dtype, np.number) "
+                "so integer time axes are accepted"
+            )
 
     return list(dict.fromkeys(errors))
 

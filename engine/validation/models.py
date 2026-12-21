@@ -11,7 +11,7 @@ ViolationCategory = Literal[
     "data_quality",
     "time_axis",
     "gpu",
-    "server",
+    "node",
     "it_load",
     "facility",
     "capacity",
@@ -50,8 +50,8 @@ class ElectricalMetrics(_StrictModel):
     peak_gpu_power_w: float | None = None
     average_gpu_power_w: float | None = None
 
-    peak_server_power_w: float | None = None
-    average_server_power_w: float | None = None
+    peak_node_power_w: float | None = None
+    average_node_power_w: float | None = None
 
     peak_it_power_mw: float | None = None
     average_it_power_mw: float | None = None
@@ -85,6 +85,7 @@ class ElectricalMetrics(_StrictModel):
 
     peak_ramp_mw_per_min: float | None = None
     average_absolute_ramp_mw_per_min: float | None = None
+    p95_abs_ramp_mw_per_min: float | None = None
 
     total_energy_mwh: float | None = None
     it_energy_mwh: float | None = None
@@ -96,6 +97,10 @@ class ElectricalMetrics(_StrictModel):
     profile_duration_hours: float | None = None
     number_of_samples: int | None = None
     timestep_seconds_observed: float | None = None
+
+    # From plausibility check; used by CandidateSelector ranking.
+    plausibility_margin: float | None = None
+    workload_fit_error: float | None = None
 
 
 class CheckResult(_StrictModel):
