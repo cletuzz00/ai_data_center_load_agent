@@ -193,6 +193,13 @@ jupyter notebook notebooks/evaluate_last.ipynb
 
 The notebook skips any system whose CSV/meta is incomplete and scores `runs/eval-*/final/` against holdout.
 
+To visualize the measured Cori CSV only (no pipeline run, generated profile, or scoring):
+
+```bash
+pip install -e ".[viz]"
+jupyter notebook notebooks/visualize_cori.ipynb
+```
+
 To compare a fresh Cori run against the earlier **4 MW peak target**, generate
 blind. Do not pass the notebook's `--measured-dataset`/`--measured-manifest`
 calibration flags: those expose the reference during optimization. From the
